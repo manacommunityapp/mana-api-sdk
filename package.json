@@ -1,0 +1,22 @@
+{
+  "name": "@mana/api-sdk",
+  "version": "0.1.0",
+  "private": false,
+  "description": "Typed HTTP client and auth contracts for the shared Mana backend.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "files": [
+    "src"
+  ],
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@mana/types": "^0.1.0"
+  },
+  "publishConfig": {
+    "registry": "https://npm.pkg.github.com"
+  }
+}
