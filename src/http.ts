@@ -1,4 +1,4 @@
-import type { PortalId } from "@mana/types";
+import type { PortalId } from "@manacommunityapp/types";
 
 export type QueryValue =
   | string

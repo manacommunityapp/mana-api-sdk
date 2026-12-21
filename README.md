@@ -1,10 +1,10 @@
-# @mana/api-sdk
+# @manacommunityapp/api-sdk
 
 Typed HTTP client for the shared Mana backend. Uses HttpOnly cookie sessions,
 CSRF double-submit headers, portal identification and structured errors.
 
 ```ts
-import { createApiClient, createAuthApi, ManaApiError } from "@mana/api-sdk";
+import { createApiClient, createAuthApi, ManaApiError } from "@manacommunityapp/api-sdk";
 
 const client = createApiClient({
   baseUrl: "/api",
@@ -28,5 +28,8 @@ const orders = await client.get("/commerce/orders", { params: { page: 0 } });
 - `createAuthApi` covers login/logout/refresh/public-key/me/communities/switch.
 
 Paths are relative to `baseUrl` (default `/api`), so call `"/orders"` rather
-than `"/api/orders"`. Add domain APIs per portal (or generated OpenAPI clients)
-on top of this core client rather than duplicating transport logic.
+than `"/api/orders"`. The SDK provides resident marketplace, vendor commerce,
+visitor gate, staff parcel, and service-provider profile, offering, request, and
+work-order operations.
+The staff parcel projection excludes collection OTPs. Add additional domain APIs per portal (or generated OpenAPI
+clients) on top of this core client rather than duplicating transport logic.
