@@ -33,3 +33,5 @@ visitor gate, staff parcel, and service-provider profile, offering, request, and
 work-order operations.
 The staff parcel projection excludes collection OTPs. Add additional domain APIs per portal (or generated OpenAPI
 clients) on top of this core client rather than duplicating transport logic.
+
+Unified payments: use `createUnifiedPaymentApi` for server checkout options, reference-scoped payment history, idempotent order creation and server verification. Payment amounts and final outcomes are authoritative only on the backend.
