@@ -8,7 +8,7 @@ function jsonResponse(body: unknown, init: { status?: number; headers?: Record<s
   });
 }
 
-describe("@mana/api-sdk http client", () => {
+describe("@manacommunityapp/api-sdk http client", () => {
   it("sends portal, platform, credentials and request id headers", async () => {
     const fetchImpl = vi.fn(async () => jsonResponse({ id: 1 }));
     const client = createApiClient({

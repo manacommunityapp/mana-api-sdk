@@ -4,8 +4,9 @@ import type {
   MyCommunitiesResponse,
   StoredUser,
   SwitchCommunityResponse,
-} from "@mana/types";
-import type { ApiClient } from "./http";
+} from "@manacommunityapp/types";
+import { ManaApiError, type ApiClient } from "./http";
+import { encryptPasswordPayload } from "@manacommunityapp/auth-sdk";
 
 export const AUTH_ENDPOINTS = {
   login: "/auth/login",
@@ -39,7 +40,27 @@ export interface AuthApi {
  */
 export function createAuthApi(client: ApiClient): AuthApi {
   return {
-    login: (payload) => client.post<AuthResponse>(AUTH_ENDPOINTS.login, payload),
+    login: async (payload) => {
+      if (!payload.password || payload.encryptedPassword) {
+        return client.post<AuthResponse>(AUTH_ENDPOINTS.login, payload);
+      }
+      const submitEncrypted = async () => {
+        const { publicKey } = await client.get<PublicKeyResponse>(AUTH_ENDPOINTS.publicKey);
+        const encryptedPassword = await encryptPasswordPayload(payload.password!, publicKey);
+        return client.post<AuthResponse>(AUTH_ENDPOINTS.login, {
+          identifier: payload.identifier,
+          encryptedPassword,
+        });
+      };
+      try {
+        return await submitEncrypted();
+      } catch (error) {
+        if (error instanceof ManaApiError && error.code === "DECRYPTION_FAILED") {
+          return submitEncrypted();
+        }
+        throw error;
+      }
+    },
     logout: () => client.post<void>(AUTH_ENDPOINTS.logout, {}),
     refresh: (refreshToken) =>
       client.post<AuthResponse>(AUTH_ENDPOINTS.refresh, refreshToken ? { refreshToken } : {}),
