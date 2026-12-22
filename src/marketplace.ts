@@ -116,6 +116,7 @@ export function createMarketplaceApi(client: ApiClient): MarketplaceApi {
     getCheckoutOptions: () => client.get<MarketplaceCheckoutOptions>("/payments/checkout-options"),
     getListings: (search = {}) => client.get<PageResponse<MarketplaceListing>>("/marketplace/listings", {
       params: {
+        sellerId: search.sellerId,
         category: search.category,
         search: search.search,
         page: search.page ?? 0,
