@@ -19,9 +19,11 @@ export const MARKETPLACE_ENDPOINTS = {
   wishlist: "/marketplace/wishlist",
 } as const;
 
+export type MarketplaceListingFilters = MarketplaceListingSearch & { sellerId?: number };
+
 export interface MarketplaceApi {
   getCheckoutOptions(): Promise<MarketplaceCheckoutOptions>;
-  getListings(search?: MarketplaceListingSearch): Promise<PageResponse<MarketplaceListing>>;
+  getListings(search?: MarketplaceListingFilters): Promise<PageResponse<MarketplaceListing>>;
   getMyListings(): Promise<MarketplaceListing[]>;
   createListing(request: MarketplaceListingRequest): Promise<MarketplaceListing>;
   updateListing(listingId: number, request: MarketplaceListingRequest): Promise<MarketplaceListing>;
@@ -116,6 +118,7 @@ export function createMarketplaceApi(client: ApiClient): MarketplaceApi {
     getCheckoutOptions: () => client.get<MarketplaceCheckoutOptions>("/payments/checkout-options"),
     getListings: (search = {}) => client.get<PageResponse<MarketplaceListing>>("/marketplace/listings", {
       params: {
+        sellerId: search.sellerId,
         category: search.category,
         search: search.search,
         page: search.page ?? 0,

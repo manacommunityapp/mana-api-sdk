@@ -3,6 +3,15 @@ import { createMarketplaceApi, MARKETPLACE_ENDPOINTS } from "./marketplace";
 import type { ApiClient } from "./http";
 
 describe("@manacommunityapp/api-sdk marketplace API", () => {
+  it("sends the seller filter when browsing a store", async () => {
+    const page = { content: [], totalElements: 0 };
+    const client = { get: vi.fn().mockResolvedValue(page) } as unknown as ApiClient;
+    expect(await createMarketplaceApi(client).getListings({ sellerId: 8, page: 2 })).toEqual(page);
+    expect(client.get).toHaveBeenCalledWith("/marketplace/listings", {
+      params: { sellerId: 8, category: undefined, search: undefined, page: 2, size: 12, minPrice: undefined, maxPrice: undefined, sort: undefined },
+    });
+  });
+
   it("uses the shared wishlist routes for reads and mutations", async () => {
     const item = { id: 1, listingId: 21, listingTitle: "Lamp", listingPrice: 1200 };
     const client = {
