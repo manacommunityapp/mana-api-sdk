@@ -34,6 +34,29 @@ export interface AuthApi {
   switchCommunity(communityId: number): Promise<SwitchCommunityResponse>;
 }
 
+type UserProfileResponse = Omit<StoredUser, 'userId'> & {
+  id?: string | number;
+  userId?: string | number;
+  isActive?: boolean;
+};
+
+function normalizeUserProfile(profile: UserProfileResponse): StoredUser {
+  const identifier = profile?.userId ?? profile?.id;
+  const valid = typeof identifier === 'string'
+    ? identifier.trim().length > 0
+    : typeof identifier === 'number' && Number.isSafeInteger(identifier) && identifier > 0;
+  if (!valid) {
+    throw new ManaApiError({ status: 502, code: 'INVALID_AUTH_PROFILE',
+      message: 'Your account profile could not be verified. Please try signing in again.',
+      method: 'GET', path: AUTH_ENDPOINTS.me });
+  }
+  return {
+    ...profile,
+    userId: String(identifier).trim(),
+    ...(profile.isActive === false ? { status: 'INACTIVE' } : {}),
+  };
+}
+
 /**
  * Authentication endpoints backed by the shared Mana identity/backend service.
  * Sessions use HttpOnly cookies; tokens are never stored by the client.
@@ -65,7 +88,7 @@ export function createAuthApi(client: ApiClient): AuthApi {
     refresh: (refreshToken) =>
       client.post<AuthResponse>(AUTH_ENDPOINTS.refresh, refreshToken ? { refreshToken } : {}),
     getPublicKey: () => client.get<PublicKeyResponse>(AUTH_ENDPOINTS.publicKey),
-    getMe: () => client.get<StoredUser>(AUTH_ENDPOINTS.me),
+    getMe: async () => normalizeUserProfile(await client.get<UserProfileResponse>(AUTH_ENDPOINTS.me)),
     myCommunities: () => client.get<MyCommunitiesResponse>(AUTH_ENDPOINTS.communities),
     switchCommunity: (communityId) =>
       client.post<SwitchCommunityResponse>(AUTH_ENDPOINTS.switchCommunity, { communityId }),
