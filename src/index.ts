@@ -34,6 +34,10 @@ export { createHealthcareApi } from "./healthcare";
 export type { HealthcareApi } from "./healthcare";
 export { createAnalyticsHubApi, ANALYTICS_HUB_ENDPOINTS } from "./analytics";
 export type { AnalyticsHubApi, AnalyticsDateRange } from "./analytics";
+export { createWorkforceApi } from "./hrm";
+export type { WorkforceApi } from "./hrm";
+export { createHubApi } from "./hub";
+export type { HubApi } from "./hub";
 export type {
   ApiResponseEnvelope,
   AuthResponse,
@@ -142,6 +146,53 @@ export type {
   PageResponse,
   StoredUser,
   SwitchCommunityResponse,
+  HrOrganizationSummary,
+  HrEmployeeSummary,
+  HrDashboardData,
+  HrAttendanceRecord,
+  HrLeaveType,
+  HrLeaveBalance,
+  HrLeaveRequest,
+  HrEmployeeShift,
+  HrPageResponse,
+  MwSkillPassport,
+  MwPassportSkill,
+  MwPassportCertification,
+  MwPassportWorkHistory,
+  MwPoolListing,
+  MwPoolApplication,
+  MwEngagementContract,
+  MwJobListing,
+  MwJobApplication,
+  MwDutyHandover,
+  MwOperationalAssignment,
+  MwIntegrationConfig,
+  MwFreshAssignment,
+  MwForecastConfig,
+  MwForecastSnapshot,
+  MwForecastProjection,
+  MwForecastSummary,
+  SocialPostSummary,
+  CreateSocialPostRequest,
+  SocialGroupSummary,
+  ChatConversationSummary,
+  ChatMessageSummary,
+  CommunityNoticeSummary,
+  CreateCommunityNoticeRequest,
+  KycStatusRecord,
+  FreshProductSummary,
+  FreshOrderSummary,
+  UnifiedSearchResultItem,
+  UnifiedSearchResponse,
+  InterCommunityDirectoryItem,
+  GovernanceProposalSummary,
+  GovernanceMeetingSummary,
+  LiveMatchState,
+  BallEventPayload,
+  EducationInstitutionSummary,
+  EducationStudentSummary,
+  EducationBranchSummary,
+  EducationCourseSummary,
 } from "@manacommunityapp/types";
 
 export { createUnifiedPaymentApi } from "./payments";
