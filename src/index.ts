@@ -32,6 +32,8 @@ export { createServiceProviderApi } from "./service-provider";
 export type { ServiceProviderApi } from "./service-provider";
 export { createHealthcareApi } from "./healthcare";
 export type { HealthcareApi } from "./healthcare";
+export { createAnalyticsHubApi, ANALYTICS_HUB_ENDPOINTS } from "./analytics";
+export type { AnalyticsHubApi, AnalyticsDateRange } from "./analytics";
 export type {
   ApiResponseEnvelope,
   AuthResponse,
@@ -111,6 +113,20 @@ export type {
   HealthcareReferral,
   HealthcareAppointmentNoShow,
   HealthcareProviderCredential,
+  AnalyticsUnit,
+  AnalyticsScope,
+  AnalyticsBetter,
+  AnalyticsSeverity,
+  AnalyticsChartType,
+  AnalyticsPageInfo,
+  AnalyticsModuleInfo,
+  AnalyticsKpi,
+  AnalyticsAttention,
+  AnalyticsChartPoint,
+  AnalyticsChart,
+  AnalyticsTableColumn,
+  AnalyticsTable,
+  AnalyticsReport,
   MarketplaceCategory,
   MarketplaceListing,
   MarketplaceListingSearch,
