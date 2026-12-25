@@ -42,6 +42,8 @@ export { createProcurementHubApi, createSupplierProcurementApi } from "./procure
 export type { ProcurementHubApi, SupplierProcurementApi } from "./procurement";
 export { createCposCrmApi } from "./crm";
 export type { CposCrmApi } from "./crm";
+export { createEcosystemApi } from "./ecosystem";
+export type { EcosystemApi } from "./ecosystem";
 export type {
   ApiResponseEnvelope,
   AuthResponse,
@@ -273,6 +275,31 @@ export type {
   CrmSiteVisit,
   CrmUnit,
   CrmWorkflowRule,
+  JewelleryVendorSummary,
+  InteriorDesignerSummary,
+  FoodMealPlanSummary,
+  DiningEventSummary,
+  KittyCircleSummary,
+  PetSummary,
+  VehicleCareSummary,
+  ManaPayWalletSummary,
+  BbpsBillerSummary,
+  WellnessProfileSummary,
+  WellnessBasketPlanSummary,
+  SchoolBusSummary,
+  SmartMeterSummary,
+  AdTechCampaignSummary,
+  VoucherSummary,
+  CpnPostSummary,
+  CpnDirectoryProfile,
+  CposPropertySummary,
+  CposLeaseSummary,
+  CposOccupancySummary,
+  AnprGateSummary,
+  SosIncidentSummary,
+  StatutoryTaxRule,
+  MoveRequestSummary,
+  AssetAuditDashboard,
 } from "@manacommunityapp/types";
 
 export { createUnifiedPaymentApi } from "./payments";
