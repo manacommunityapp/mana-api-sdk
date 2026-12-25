@@ -37,13 +37,22 @@ export type { AnalyticsHubApi, AnalyticsDateRange } from "./analytics";
 export { createWorkforceApi } from "./hrm";
 export type { WorkforceApi } from "./hrm";
 export { createHubApi } from "./hub";
-export type { HubApi } from "./hub";
+export type { GovernanceProposal, GovernanceProposalCategory, HubApi } from "./hub";
 export { createProcurementHubApi, createSupplierProcurementApi } from "./procurement";
 export type { ProcurementHubApi, SupplierProcurementApi } from "./procurement";
 export { createCposCrmApi } from "./crm";
 export type { CposCrmApi } from "./crm";
 export { createEcosystemApi } from "./ecosystem";
-export type { EcosystemApi } from "./ecosystem";
+export type {
+  EcosystemApi,
+  KittyCirclePrivacy,
+  PublishTaxRulePayload,
+  SmartMeterUtility,
+  SosEmergencyType,
+  TaxRuleVersion,
+  TurnstileVerifierStatus,
+  WalletTopUp,
+} from "./ecosystem";
 export { createAutomationApi, evaluateTrustCheck } from "./automation";
 export type {
   AutomationApi,

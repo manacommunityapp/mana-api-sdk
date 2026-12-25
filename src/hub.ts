@@ -12,7 +12,6 @@ import type {
   FreshOrderSummary,
   FreshProductSummary,
   GovernanceMeetingSummary,
-  GovernanceProposalSummary,
   InterCommunityDirectoryItem,
   KycStatusRecord,
   LiveMatchState,
@@ -22,6 +21,77 @@ import type {
   UnifiedSearchResponse,
 } from "@manacommunityapp/types";
 import type { ApiClient } from "./http";
+
+export type GovernanceProposalCategory = "INFRASTRUCTURE" | "FINANCE" | "SECURITY" | "GOVERNANCE" | "AMENITIES";
+
+export interface GovernanceProposal {
+  id: number | string;
+  title: string;
+  description?: string | null;
+  category?: string | null;
+  status?: string | null;
+  submittedDate?: string | null;
+  supportCount: number;
+  supportThreshold: number;
+  hasUserSupported: boolean;
+}
+
+interface GovernanceMeetingRecord {
+  id: number | string;
+  title: string;
+  type?: string | null;
+  date?: string | null;
+  time?: string | null;
+  location?: string | null;
+  status?: string | null;
+}
+
+interface KycRequestRecord extends KycStatusRecord {
+  residentId?: number | null;
+  verificationMethod?: string | null;
+}
+
+interface FreshProductRecord {
+  id: number;
+  name: string;
+  unit?: string | null;
+  price?: number | null;
+  stock?: number | null;
+  freshCategory?: string | null;
+  imageUrl?: string | null;
+}
+
+function toMeetingSummary(meeting: GovernanceMeetingRecord): GovernanceMeetingSummary {
+  return {
+    id: Number(meeting.id),
+    title: meeting.title,
+    meetingType: meeting.type,
+    scheduledAt: meeting.date ? `${meeting.date}T${meeting.time ?? "00:00"}` : null,
+    location: meeting.location,
+    status: meeting.status,
+  };
+}
+
+function toKycStatus(record: KycRequestRecord): KycStatusRecord {
+  return {
+    ...record,
+    userId: record.userId ?? record.residentId ?? undefined,
+    verificationType: record.verificationType ?? record.verificationMethod,
+  };
+}
+
+function toFreshProduct(product: FreshProductRecord): FreshProductSummary {
+  return {
+    id: product.id,
+    name: product.name,
+    packSize: product.unit,
+    price: product.price ?? 0,
+    freshCategory: product.freshCategory,
+    availableStock: product.stock,
+    inStock: product.stock == null || product.stock > 0,
+    imageUrl: product.imageUrl,
+  };
+}
 
 export interface HubApi {
   // Social & Inter-community
@@ -56,14 +126,14 @@ export interface HubApi {
 
   // Unified Search & Inter-community Discovery
   searchCommunity(q: string, modules?: string[], page?: number, size?: number): Promise<UnifiedSearchResponse>;
-  discoverPublic(q: string, modules?: string[], page?: number, size?: number): Promise<UnifiedSearchResponse>;
   getInterCommunityDirectory(params?: { type?: string; city?: string; q?: string }): Promise<InterCommunityDirectoryItem[]>;
   connectInterCommunity(targetCommunityId: number, linkType?: string): Promise<unknown>;
 
   // Governance (Residential Associations)
-  getGovernanceProposals(): Promise<GovernanceProposalSummary[]>;
-  createGovernanceProposal(payload: { title: string; description: string }): Promise<GovernanceProposalSummary>;
-  castGovernanceVote(proposalId: number, choice: "YES" | "NO" | "ABSTAIN"): Promise<GovernanceProposalSummary>;
+  getGovernanceProposals(): Promise<GovernanceProposal[]>;
+  createGovernanceProposal(payload: { title: string; description: string; category: GovernanceProposalCategory }): Promise<GovernanceProposal>;
+  /** Residents back a proposal; yes/no votes are only taken on ballots. */
+  supportGovernanceProposal(proposalId: number): Promise<{ supportCount: number; hasUserSupported: boolean }>;
   getGovernanceMeetings(): Promise<GovernanceMeetingSummary[]>;
 
   // Sports Live Scoring
@@ -107,30 +177,35 @@ export function createHubApi(client: ApiClient): HubApi {
       client.post<KycStatusRecord>("/kyc/aadhaar/verify", { requestId, otp }),
     submitKycDocument: (idType, idNumberHash, idNumberLast4, documentUrl, communityId) =>
       client.post<KycStatusRecord>("/kyc/document", { idType, idNumberHash, idNumberLast4, documentUrl, communityId }),
-    getPendingKycReviews: () => client.get<KycStatusRecord[]>("/kyc/pending"),
-    reviewKycRequest: (requestId, decision, rejectionReason) =>
-      client.post<KycStatusRecord>(`/kyc/${requestId}/review`, { status: decision, rejectionReason }),
+    getPendingKycReviews: async () => (await client.get<KycRequestRecord[]>("/kyc/pending")).map(toKycStatus),
+    reviewKycRequest: async (requestId, decision, rejectionReason) =>
+      toKycStatus(
+        decision === "VERIFIED"
+          ? await client.post<KycRequestRecord>(`/kyc/${requestId}/approve`, {})
+          : await client.post<KycRequestRecord>(`/kyc/${requestId}/reject`, { reason: rejectionReason }),
+      ),
 
-    getFreshCatalog: (category) =>
-      client.get<FreshProductSummary[]>("/v1/fresh/catalog/products", { params: { category } }),
-    getMyFreshOrders: () => client.get<FreshOrderSummary[]>("/v1/fresh/orders/my"),
+    // The endpoint returns the whole catalogue, so the category is applied here.
+    getFreshCatalog: async (category) =>
+      (await client.get<FreshProductRecord[]>("/v1/fresh/products"))
+        .filter((product) => !category || product.freshCategory === category)
+        .map(toFreshProduct),
+    getMyFreshOrders: () => client.get<FreshOrderSummary[]>("/v1/fresh/orders"),
     placeFreshOrder: (items, deliverySlot) =>
       client.post<FreshOrderSummary>("/v1/fresh/orders", { items, deliverySlot }),
 
     searchCommunity: (q, modules, page = 0, size = 20) =>
-      client.get<UnifiedSearchResponse>("/v1/search", { params: { q, modules, page, size } }),
-    discoverPublic: (q, modules, page = 0, size = 20) =>
-      client.get<UnifiedSearchResponse>("/v1/search/discover", { params: { q, modules, page, size } }),
+      client.get<UnifiedSearchResponse>("/search", { params: { q, modules, page, size } }),
     getInterCommunityDirectory: (params) =>
       client.get<InterCommunityDirectoryItem[]>("/v1/inter-community/directory", { params }),
     connectInterCommunity: (targetCommunityId, linkType = "SOCIAL_NETWORK") =>
       client.post("/v1/inter-community/links/connect", { targetCommunityId, linkType }),
 
-    getGovernanceProposals: () => client.get<GovernanceProposalSummary[]>("/governance/proposals"),
-    createGovernanceProposal: (payload) => client.post<GovernanceProposalSummary>("/governance/proposals", payload),
-    castGovernanceVote: (proposalId, choice) =>
-      client.post<GovernanceProposalSummary>(`/governance/proposals/${proposalId}/vote`, { choice }),
-    getGovernanceMeetings: () => client.get<GovernanceMeetingSummary[]>("/governance/meetings"),
+    getGovernanceProposals: () => client.get<GovernanceProposal[]>("/governance/proposals"),
+    createGovernanceProposal: (payload) => client.post<GovernanceProposal>("/governance/proposals", payload),
+    supportGovernanceProposal: (proposalId) => client.post(`/governance/proposals/${proposalId}/support`, {}),
+    getGovernanceMeetings: async () =>
+      (await client.get<GovernanceMeetingRecord[]>("/governance/meetings")).map(toMeetingSummary),
 
     getLiveMatchState: (matchId) => client.get<LiveMatchState>(`/tournament/match/${matchId}/live`),
     recordBallEvent: (payload) => client.post(`/tournament/match/${payload.matchId}/ball`, payload),

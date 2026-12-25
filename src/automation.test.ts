@@ -37,7 +37,8 @@ describe("createAutomationApi", () => {
       gstin: "29AABCS1429B1Z1",
     });
     expect(kyc.data.gstinValid).toBe(true);
-    expect(kyc.data.kycVerdict).toBe("CLEARED");
+    expect(kyc.data.kycVerdict).toBe("MANUAL_REVIEW");
+    expect(kyc.data.riskRating).not.toBe("LOW_RISK");
 
     const receipt = await api.parseReceipt({
       rawText: "Deccan Electricals\nLED Corridor Fixtures\nTotal ₹14500",

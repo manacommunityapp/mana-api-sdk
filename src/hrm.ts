@@ -32,6 +32,12 @@ const HR_BASE = "/v1/hr";
 const MW_BASE = "/v1/mw";
 
 export function createWorkforceApi(client: ApiClient) {
+  // Home-service and sports jobs are ordinary operational assignments, told apart by their source module.
+  const getAssignmentsFor = async (orgId: number, module: "HOME" | "SPORT", options?: RequestOptions) =>
+    (await client.get<MwOperationalAssignment[]>(`${MW_BASE}/operational/orgs/${orgId}/assignments`, options)).filter(
+      (assignment) => assignment.sourceModule?.toUpperCase().includes(module),
+    );
+
   return {
     // ── Core HRM ────────────────────────────────────────────────────────
     getMyOrganizations: (options?: RequestOptions) =>
@@ -266,8 +272,7 @@ export function createWorkforceApi(client: ApiClient) {
         options,
       ),
 
-    getHomesAssignments: (orgId: number, options?: RequestOptions) =>
-      client.get<MwOperationalAssignment[]>(`${MW_BASE}/integrations/homes/${orgId}/assignments`, options),
+    getHomesAssignments: (orgId: number, options?: RequestOptions) => getAssignmentsFor(orgId, "HOME", options),
 
     completeHomesAssignment: (
       orgId: number,
@@ -277,13 +282,12 @@ export function createWorkforceApi(client: ApiClient) {
       options?: RequestOptions,
     ) =>
       client.put<MwOperationalAssignment>(
-        `${MW_BASE}/integrations/homes/${orgId}/assignments/${id}/complete`,
+        `${MW_BASE}/operational/orgs/${orgId}/assignments/${id}/complete`,
         { performanceScore, notes },
         options,
       ),
 
-    getSportsAssignments: (orgId: number, options?: RequestOptions) =>
-      client.get<MwOperationalAssignment[]>(`${MW_BASE}/integrations/sports/${orgId}/assignments`, options),
+    getSportsAssignments: (orgId: number, options?: RequestOptions) => getAssignmentsFor(orgId, "SPORT", options),
 
     completeSportsAssignment: (
       orgId: number,
@@ -293,7 +297,7 @@ export function createWorkforceApi(client: ApiClient) {
       options?: RequestOptions,
     ) =>
       client.put<MwOperationalAssignment>(
-        `${MW_BASE}/integrations/sports/${orgId}/assignments/${id}/complete`,
+        `${MW_BASE}/operational/orgs/${orgId}/assignments/${id}/complete`,
         { performanceScore, notes },
         options,
       ),

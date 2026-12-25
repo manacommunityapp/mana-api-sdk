@@ -16,16 +16,116 @@ import type {
   KittyCircleSummary,
   ManaPayWalletSummary,
   MoveRequestSummary,
-  PetSummary,
-  SchoolBusSummary,
+  PageResponse,
+  PetSummary,  SchoolBusSummary,
   SmartMeterSummary,
   SosIncidentSummary,
-  StatutoryTaxRule,
   VehicleCareSummary,
   VoucherSummary,
   WellnessBasketPlanSummary,
   WellnessProfileSummary,
 } from "@manacommunityapp/types";
+
+export type SosEmergencyType =
+  | "MEDICAL"
+  | "FIRE"
+  | "SECURITY_INTRUDER"
+  | "GAS_LEAK"
+  | "LIFT_STUCK"
+  | "GENERAL_PANIC"
+  | "THEFT";
+export type SmartMeterUtility = "ELECTRICITY" | "WATER" | "GAS";
+export type KittyCirclePrivacy = "COMMUNITY_PUBLIC" | "PRIVATE" | "INVITE_ONLY";
+
+export interface TurnstileVerifierStatus {
+  configured: boolean;
+  engine?: string;
+}
+
+export interface WalletTopUp {
+  id: number;
+  amount: number;
+  status: string;
+}
+
+export interface TaxRuleVersion {
+  ruleVersionId: string;
+  ruleFamily: string;
+  fyCode: string;
+  versionNo: number;
+  effectiveFrom: string;
+  effectiveTo?: string | null;
+  gazetteRef?: string | null;
+  ruleSpec?: Record<string, unknown> | null;
+}
+
+export interface PublishTaxRulePayload {
+  ruleFamily: "GST_MAINTENANCE";
+  /** Financial year, e.g. `2026-27`. */
+  fyCode: string;
+  /** ISO date, e.g. `2026-04-01`. */
+  effectiveFrom: string;
+  gazetteRef: string;
+  ruleSpec: { gstRateBps: number };
+}
+
+interface KittyCircleRecord {
+  id: number;
+  circleName: string;
+  description?: string;
+  currentMembersCount?: number;
+  status?: string;
+}
+
+interface VehicleRecord {
+  id: number;
+  plateNumber: string;
+  make?: string;
+  model?: string;
+  vehicleType?: string;
+  isDefault?: boolean;
+}
+
+interface SmartMeterRecord {
+  id: number;
+  meterSerial: string;
+  meterType: SmartMeterUtility;
+  lastReading?: number | null;
+  active?: boolean;
+}
+
+const METER_UNITS: Record<SmartMeterUtility, string> = { ELECTRICITY: "kWh", WATER: "L", GAS: "m³" };
+
+function toKittyCircle(circle: KittyCircleRecord): KittyCircleSummary {
+  return {
+    id: circle.id,
+    name: circle.circleName,
+    description: circle.description,
+    memberCount: circle.currentMembersCount,
+    status: circle.status,
+  };
+}
+
+function toVehicle(vehicle: VehicleRecord): VehicleCareSummary {
+  return {
+    id: vehicle.id,
+    registrationNumber: vehicle.plateNumber,
+    makeModel: [vehicle.make, vehicle.model].filter(Boolean).join(" ") || undefined,
+    vehicleType: vehicle.vehicleType,
+    isDefault: vehicle.isDefault,
+  };
+}
+
+function toSmartMeter(meter: SmartMeterRecord): SmartMeterSummary {
+  return {
+    id: meter.id,
+    meterNumber: meter.meterSerial,
+    utilityType: meter.meterType,
+    unit: METER_UNITS[meter.meterType],
+    lastReading: meter.lastReading ?? undefined,
+    status: meter.active === false ? "INACTIVE" : "ACTIVE",
+  };
+}
 
 export interface EcosystemApi {
   getNearbyJewelleryVendors(): Promise<JewelleryVendorSummary[]>;
@@ -36,19 +136,20 @@ export interface EcosystemApi {
   getDiningEvents(): Promise<DiningEventSummary[]>;
   getMyKittyCircles(): Promise<KittyCircleSummary[]>;
   discoverKittyCircles(): Promise<KittyCircleSummary[]>;
-  createKittyCircle(payload: { name: string; description?: string; monthlyContribution?: number }): Promise<KittyCircleSummary>;
+  createKittyCircle(payload: { name: string; description?: string; privacyType: KittyCirclePrivacy }): Promise<KittyCircleSummary>;
   getMyPets(): Promise<PetSummary[]>;
   getMyVehicles(): Promise<VehicleCareSummary[]>;
-  addVehicle(payload: { registrationNumber: string; makeModel?: string; vehicleType?: string }): Promise<VehicleCareSummary>;
+  addVehicle(payload: { registrationNumber: string; make: string; model: string; vehicleType?: string }): Promise<VehicleCareSummary>;
   getManaPayWallet(): Promise<ManaPayWalletSummary>;
-  topUpWallet(amount: number): Promise<ManaPayWalletSummary>;
+  /** Creates a top-up that still has to be paid; the balance does not change yet. */
+  topUpWallet(amount: number): Promise<WalletTopUp>;
   getBbpsBillers(): Promise<BbpsBillerSummary[]>;
   getWellnessProfile(): Promise<WellnessProfileSummary>;
   updateWellnessProfile(payload: WellnessProfileSummary): Promise<WellnessProfileSummary>;
   getWellnessBasketPlans(): Promise<WellnessBasketPlanSummary[]>;
   getSchoolBuses(): Promise<SchoolBusSummary[]>;
   getSmartMeters(): Promise<SmartMeterSummary[]>;
-  createSmartMeter(payload: { meterNumber: string; utilityType: string; unit?: string }): Promise<SmartMeterSummary>;
+  createSmartMeter(payload: { meterNumber: string; utilityType: SmartMeterUtility; flatNumber: string; location?: string }): Promise<SmartMeterSummary>;
   getAdCampaigns(): Promise<AdTechCampaignSummary[]>;
   getVouchers(): Promise<VoucherSummary[]>;
   claimVoucher(voucherId: number): Promise<unknown>;
@@ -59,12 +160,12 @@ export interface EcosystemApi {
   createCposProperty(payload: { propertyCode: string; title: string; propertyType?: string; city?: string; price?: number; communityId?: number }): Promise<CposPropertySummary>;
   getCposOccupancy(communityId: number): Promise<CposOccupancySummary>;
   getCposLeases(): Promise<CposLeaseSummary[]>;
-  getTurnstileStatus(): Promise<{ status: string; activeTerminals?: number }>;
+  getTurnstileStatus(): Promise<TurnstileVerifierStatus>;
   getAnprSummary(): Promise<AnprGateSummary>;
-  triggerSos(payload: { emergencyType: string; location?: string }): Promise<SosIncidentSummary>;
-  getChildExitDashboard(): Promise<{ pendingCount?: number; activeExitRequests?: unknown[] }>;
-  getStatutoryTaxRules(): Promise<StatutoryTaxRule[]>;
-  createStatutoryTaxRule(payload: { ruleName: string; taxType: string; ratePercent: number }): Promise<StatutoryTaxRule>;
+  triggerSos(payload: { emergencyType: SosEmergencyType; location?: string }): Promise<SosIncidentSummary>;
+  getChildExitDashboard(): Promise<{ pendingRequests: number }>;
+  getStatutoryTaxRules(): Promise<TaxRuleVersion[]>;
+  createStatutoryTaxRule(payload: PublishTaxRulePayload): Promise<TaxRuleVersion>;
   getMoveRequests(): Promise<MoveRequestSummary[]>;
   getAssetAuditDashboard(): Promise<AssetAuditDashboard>;
 }
@@ -77,12 +178,31 @@ export function createEcosystemApi(client: ApiClient): EcosystemApi {
     getFoodMealPlans: () => client.get("/food/meal-plans"),
     subscribeFoodPlan: (payload) => client.post("/food/subscriptions", payload),
     getDiningEvents: () => client.get("/food/dining/events"),
-    getMyKittyCircles: () => client.get("/v1/kitty-circles/my"),
-    discoverKittyCircles: () => client.get("/v1/kitty-circles/discover"),
-    createKittyCircle: (payload) => client.post("/v1/kitty-circles", payload),
+    getMyKittyCircles: async () =>
+      (await client.get<PageResponse<KittyCircleRecord>>("/v1/kitty-circles/my")).content.map(toKittyCircle),
+    discoverKittyCircles: async () =>
+      (await client.get<PageResponse<KittyCircleRecord>>("/v1/kitty-circles/discover")).content.map(toKittyCircle),
+    createKittyCircle: async ({ name, description, privacyType }) =>
+      toKittyCircle(
+        await client.post<KittyCircleRecord>("/v1/kitty-circles", {
+          circleName: name,
+          description,
+          categoryCode: "KITTY_PARTY",
+          privacyType,
+        }),
+      ),
     getMyPets: () => client.get("/pets/mine"),
-    getMyVehicles: () => client.get("/vehicle-care/vehicles"),
-    addVehicle: (payload) => client.post("/vehicle-care/vehicles", payload),
+    getMyVehicles: async () => (await client.get<VehicleRecord[]>("/vehicle-care/vehicles")).map(toVehicle),
+    addVehicle: async ({ registrationNumber, make, model, vehicleType = "CAR" }) =>
+      toVehicle(
+        await client.post<VehicleRecord>("/vehicle-care/vehicles", {
+          nickname: `${make} ${model}`.slice(0, 80),
+          vehicleType,
+          make,
+          model,
+          plateNumber: registrationNumber,
+        }),
+      ),
     getManaPayWallet: () => client.get("/v1/mana-pay/wallet"),
     topUpWallet: (amount) => client.post("/v1/mana-pay/topups", { amount }),
     getBbpsBillers: () => client.get("/v1/bbps/billers"),
@@ -90,8 +210,16 @@ export function createEcosystemApi(client: ApiClient): EcosystemApi {
     updateWellnessProfile: (payload) => client.put("/wellness/profile", payload),
     getWellnessBasketPlans: () => client.get("/v1/wellness-basket/plans"),
     getSchoolBuses: () => client.get("/mobility/school-bus/buses"),
-    getSmartMeters: () => client.get("/v1/iot/meters"),
-    createSmartMeter: (payload) => client.post("/v1/iot/meters", payload),
+    getSmartMeters: async () => (await client.get<SmartMeterRecord[]>("/v1/iot/meters")).map(toSmartMeter),
+    createSmartMeter: async ({ meterNumber, utilityType, flatNumber, location }) =>
+      toSmartMeter(
+        await client.post<SmartMeterRecord>("/v1/iot/meters", {
+          flatNumber,
+          meterType: utilityType,
+          meterSerial: meterNumber,
+          location,
+        }),
+      ),
     getAdCampaigns: () => client.get("/adtech/campaigns"),
     getVouchers: () => client.get("/vouchers"),
     claimVoucher: (voucherId) => client.post(`/vouchers/${voucherId}/claim`, {}),
@@ -104,7 +232,8 @@ export function createEcosystemApi(client: ApiClient): EcosystemApi {
     getCposLeases: () => client.get("/cpos/leases"),
     getTurnstileStatus: () => client.get("/v1/access/turnstiles/verifier-status"),
     getAnprSummary: () => client.get("/parking/anpr/summary"),
-    triggerSos: (payload) => client.post("/emergency/sos/trigger", payload),
+    triggerSos: ({ emergencyType, location }) =>
+      client.post("/emergency/sos/trigger", { emergencyType, locationDetails: location }),
     getChildExitDashboard: () => client.get("/child-security/exit/dashboard"),
     getStatutoryTaxRules: () => client.get("/accounting/tax-rules"),
     createStatutoryTaxRule: (payload) => client.post("/accounting/tax-rules", payload),

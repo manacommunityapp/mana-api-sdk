@@ -306,10 +306,11 @@ export function createAutomationApi(options: AutomationClientOptions = {}): Auto
         const gstinValid = GSTIN_REGEX.test(normalized);
         return {
           gstinValid,
-          kycVerdict: gstinValid ? "CLEARED" : "MANUAL_REVIEW",
-          riskRating: gstinValid ? "LOW_RISK" : "MEDIUM_RISK",
+          // A well-formed GSTIN says nothing about the tenant, so this never clears anyone.
+          kycVerdict: "MANUAL_REVIEW",
+          riskRating: "MEDIUM_RISK",
           summary: gstinValid
-            ? `${input.tenantName} passed GSTIN format screening (${normalized}).`
+            ? `Only the GSTIN format was checked (${normalized}). ${input.tenantName} still needs manual verification.`
             : `${input.tenantName} requires manual GSTIN verification (${normalized || "missing"}).`,
         };
       }),
