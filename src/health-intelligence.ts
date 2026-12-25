@@ -9,6 +9,7 @@ import type {
   HealthAccessLogEntry,
   HealthAiMessage,
   HealthAiSession,
+  HealthCareJourneyItem,
   HealthExportBundle,
   HealthFamilyMemberItem,
   HealthMedicalRecordItem,
@@ -21,6 +22,14 @@ import type {
 export interface HealthIntelligenceApi {
   getOverview(patientId?: string): Promise<HealthOverview>;
   listFamilyPatients(): Promise<HealthFamilyMemberItem[]>;
+  addFamilyPatient(payload: {
+    fullName: string;
+    relationship: 'SPOUSE' | 'CHILD' | 'PARENT' | 'DEPENDENT';
+    dateOfBirth?: string;
+    gender?: string;
+    bloodGroup?: string;
+  }): Promise<HealthFamilyMemberItem>;
+  listCareJourneys(): Promise<HealthCareJourneyItem[]>;
   listRecords(patientId: string): Promise<HealthMedicalRecordItem[]>;
   addRecord(payload: {
     patientId: string;
@@ -110,6 +119,8 @@ export function createHealthIntelligenceApi(client: ApiClient): HealthIntelligen
     getOverview: (patientId) =>
       client.get('/health/intelligence/overview', { params: patientId ? { patientId } : undefined }),
     listFamilyPatients: () => client.get('/health/patients/family'),
+    addFamilyPatient: (payload) => client.post('/health/patients/family', payload),
+    listCareJourneys: () => client.get('/health/care-journeys/my'),
     listRecords: (patientId) => client.get(`/health/records/${encodeURIComponent(patientId)}`),
     addRecord: (payload) => client.post('/health/records', payload),
     getBiomarkerCatalog: (category) =>

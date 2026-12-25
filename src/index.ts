@@ -51,6 +51,8 @@ export { createFreshApi } from "./fresh";
 export type { FreshApi } from "./fresh";
 export { createPortalModulesApi } from "./portal-modules";
 export type { PortalModulesApi, PortalRecord } from "./portal-modules";
+export { createEducationApi } from "./education";
+export type { EducationErpApi, EduRecord, EducationAccessState, EducationModuleState } from "./education";
 export type {
   EcosystemApi,
   KittyCirclePrivacy,
