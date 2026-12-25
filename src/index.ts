@@ -45,6 +45,8 @@ export type { CposCrmApi } from "./crm";
 export { createEcosystemApi } from "./ecosystem";
 export { createAcademyApi } from "./academy";
 export type { AcademyApi, AcademyProgramsFilter, AcademyEnrollPayload } from "./academy";
+export { createFreshApi } from "./fresh";
+export type { FreshApi } from "./fresh";
 export type {
   EcosystemApi,
   KittyCirclePrivacy,
