@@ -1,6 +1,6 @@
 {
   "name": "@manacommunityapp/api-sdk",
-  "version": "0.1.11",
+  "version": "0.1.12",
   "private": false,
   "description": "Typed HTTP client and auth contracts for the shared Mana backend.",
   "type": "module",
