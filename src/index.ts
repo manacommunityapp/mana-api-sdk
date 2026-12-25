@@ -40,6 +40,8 @@ export { createHubApi } from "./hub";
 export type { HubApi } from "./hub";
 export { createProcurementHubApi, createSupplierProcurementApi } from "./procurement";
 export type { ProcurementHubApi, SupplierProcurementApi } from "./procurement";
+export { createCposCrmApi } from "./crm";
+export type { CposCrmApi } from "./crm";
 export type {
   ApiResponseEnvelope,
   AuthResponse,
@@ -240,6 +242,37 @@ export type {
   SupplierPortalPo,
   SupplierCatalogProduct,
   SupplierFeedbackEvent,
+  CrmStage,
+  CrmCallOutcome,
+  CrmApprovalStatus,
+  CrmTag,
+  CrmActivity,
+  CrmLead,
+  CreateCrmLeadRequest,
+  CrmLeadPage,
+  CrmDocument,
+  CrmEmailTemplate,
+  CrmEmailCampaign,
+  CrmDripStep,
+  CrmDripSequence,
+  CrmSalesTarget,
+  CrmLeaderboardEntry,
+  CrmAnalytics,
+  CrmInboundConfig,
+  CrmInboundLeadRequest,
+  CrmImportResult,
+  CrmBroker,
+  CrmBrokerCommission,
+  CrmBrokerPortalSummary,
+  CrmCostSheet,
+  CrmPipeline,
+  CrmPipelineStageDef,
+  CrmPrelaunchRegistration,
+  CrmReportQuery,
+  CrmReportQueryResult,
+  CrmSiteVisit,
+  CrmUnit,
+  CrmWorkflowRule,
 } from "@manacommunityapp/types";
 
 export { createUnifiedPaymentApi } from "./payments";
