@@ -44,8 +44,91 @@ export interface AutomationLeaseEscalationResult {
   netPayableByTenant: number;
 }
 
+export interface AutomationTenantKycRequest {
+  tenantName: string;
+  gstin: string;
+  tradeCategory?: string;
+}
+
+export interface AutomationTenantKycResult {
+  gstinValid: boolean;
+  kycVerdict: "CLEARED" | "MANUAL_REVIEW" | "REJECTED";
+  riskRating: "LOW_RISK" | "MEDIUM_RISK" | "HIGH_RISK";
+  summary: string;
+}
+
+export interface AutomationReceiptParseRequest {
+  expenseId?: string | number;
+  rawText: string;
+  currency?: string;
+}
+
+export interface AutomationReceiptParseResult {
+  merchantName: string;
+  totalAmount: number;
+  taxAmount: number;
+  category: string;
+  confidenceScore: number;
+}
+
+export interface AutomationStatutoryNoticeRequest {
+  title: string;
+  draftBody: string;
+  priority?: "NORMAL" | "HIGH" | "URGENT";
+  communityName?: string;
+}
+
+export interface AutomationStatutoryNoticeResult {
+  formattedTitle: string;
+  formattedBody: string;
+  complianceTag: string;
+  requiresAcknowledgement: boolean;
+}
+
+export interface AutomationFixtureScheduleRequest {
+  tournamentName: string;
+  sport: string;
+  participantCount: number;
+  venueName?: string;
+}
+
+export interface AutomationFixtureScheduleResult {
+  format: string;
+  totalRounds: number;
+  estimatedDurationHours: number;
+  rounds: Array<{ round: number; label: string; matchesCount: number; slotHint: string }>;
+}
+
+export interface AutomationFeedModerationRequest {
+  postId?: string | number;
+  content: string;
+}
+
+export interface AutomationFeedModerationResult {
+  approved: boolean;
+  riskScore: number;
+  flags: string[];
+  guidance: string;
+}
+
+export interface AutomationTrustCheckRequest {
+  actionKey: string;
+  summary: string;
+  financialImpactInr?: number;
+  broadcastsToCommunity?: boolean;
+  mutatesLegalOrKyc?: boolean;
+}
+
+export interface AutomationTrustCheckDecision {
+  requiresHumanApproval: boolean;
+  riskLevel: "LOW" | "MEDIUM" | "HIGH";
+  reasons: string[];
+  checklist: string[];
+}
+
 export interface AutomationApi {
   isAvailable(): Promise<boolean>;
+  evaluateTrustCheck(req: AutomationTrustCheckRequest): AutomationTrustCheckDecision;
   triggerWorkflow<TReq extends object, TRes = Record<string, unknown>>(
     workflowSlug: string,
     payload: TReq,
@@ -57,6 +140,21 @@ export interface AutomationApi {
   calculateLeaseEscalation(
     req: AutomationLeaseEscalationRequest,
   ): Promise<AutomationExecutionResult<AutomationLeaseEscalationResult>>;
+  screenCommercialTenantKyc(
+    req: AutomationTenantKycRequest,
+  ): Promise<AutomationExecutionResult<AutomationTenantKycResult>>;
+  parseReceipt(
+    req: AutomationReceiptParseRequest,
+  ): Promise<AutomationExecutionResult<AutomationReceiptParseResult>>;
+  formatStatutoryNotice(
+    req: AutomationStatutoryNoticeRequest,
+  ): Promise<AutomationExecutionResult<AutomationStatutoryNoticeResult>>;
+  generateTournamentSchedule(
+    req: AutomationFixtureScheduleRequest,
+  ): Promise<AutomationExecutionResult<AutomationFixtureScheduleResult>>;
+  moderateFeedContent(
+    req: AutomationFeedModerationRequest,
+  ): Promise<AutomationExecutionResult<AutomationFeedModerationResult>>;
 }
 
 function defaultWebhookBase(): string {
@@ -66,16 +164,58 @@ function defaultWebhookBase(): string {
 
 function heuristicTriage(req: AutomationTicketTriageRequest): AutomationTicketTriageAnalysis {
   const text = `${req.title} ${req.description}`.toLowerCase();
-  const safetyHazard = /\b(fire|smoke|gas|spark|shock|flood|trapped|elevator)\b/.test(text);
-  const urgency = safetyHazard || req.priority === "HIGH" ? "HIGH" : "MEDIUM";
+  const safetyHazard = /\b(fire|smoke|gas|spark|shock|flood|trapped|elevator|seepage)\b/.test(text);
+  const urgency = safetyHazard || req.priority === "HIGH" || req.priority === "CRITICAL" ? "HIGH" : "MEDIUM";
   return {
     urgency,
-    assignedDepartment: req.category || (safetyHazard ? "EMERGENCY_OPS" : "FACILITY_MAINTENANCE"),
+    assignedDepartment:
+      req.category && req.category !== "GENERAL"
+        ? req.category
+        : /\b(water|leak|pipe|seepage)\b/.test(text)
+          ? "PLUMBING"
+          : /\b(lift|elevator)\b/.test(text)
+            ? "ELEVATOR"
+            : safetyHazard
+              ? "EMERGENCY_OPS"
+              : "FACILITY_MAINTENANCE",
     suggestedAction: safetyHazard
       ? "Dispatch on-duty technician immediately and notify security supervisor."
       : "Assign to next available maintenance slot and confirm resident availability.",
     estimatedResolutionHours: safetyHazard ? 2 : 12,
     safetyHazard,
+  };
+}
+
+const GSTIN_REGEX = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$/;
+
+export function evaluateTrustCheck(req: AutomationTrustCheckRequest): AutomationTrustCheckDecision {
+  const reasons: string[] = [];
+  const checklist: string[] = [];
+  if ((req.financialImpactInr ?? 0) >= 25_000) {
+    reasons.push(`Financial impact ₹${req.financialImpactInr!.toLocaleString()} exceeds ₹25,000 auto-execute threshold.`);
+    checklist.push("Verify tax/GST calculation and authorized committee budget.");
+  }
+  if (req.broadcastsToCommunity) {
+    reasons.push("Broadcasts official communication to all community residents.");
+    checklist.push("Confirm statutory phrasing, dates, and target blocks before publishing.");
+  }
+  if (req.mutatesLegalOrKyc) {
+    reasons.push("Affects tenant KYC, compliance, or contractual lease status.");
+    checklist.push("Cross-check GSTIN/identity proofs against original uploaded records.");
+  }
+
+  const riskLevel: AutomationTrustCheckDecision["riskLevel"] =
+    reasons.length >= 2 || (req.financialImpactInr ?? 0) >= 100_000
+      ? "HIGH"
+      : reasons.length === 1
+        ? "MEDIUM"
+        : "LOW";
+
+  return {
+    requiresHumanApproval: reasons.length > 0,
+    riskLevel,
+    reasons: reasons.length > 0 ? reasons : ["Read-only or low-impact operational suggestion."],
+    checklist: checklist.length > 0 ? checklist : ["Review AI suggestion before applying."],
   };
 }
 
@@ -143,6 +283,7 @@ export function createAutomationApi(options: AutomationClientOptions = {}): Auto
 
   return {
     isAvailable,
+    evaluateTrustCheck,
     triggerWorkflow,
     triageTicket: (req) => triggerWorkflow("ticket-triage", req, heuristicTriage),
     calculateLeaseEscalation: (req) =>
@@ -157,6 +298,89 @@ export function createAutomationApi(options: AutomationClientOptions = {}): Auto
           gstAmount,
           tdsDeduction,
           netPayableByTenant: escalatedMonthlyRent + gstAmount - tdsDeduction,
+        };
+      }),
+    screenCommercialTenantKyc: (req) =>
+      triggerWorkflow("cpos-tenant-kyc-compliance-screener", req, (input) => {
+        const normalized = input.gstin.trim().toUpperCase();
+        const gstinValid = GSTIN_REGEX.test(normalized);
+        return {
+          gstinValid,
+          kycVerdict: gstinValid ? "CLEARED" : "MANUAL_REVIEW",
+          riskRating: gstinValid ? "LOW_RISK" : "MEDIUM_RISK",
+          summary: gstinValid
+            ? `${input.tenantName} passed GSTIN format screening (${normalized}).`
+            : `${input.tenantName} requires manual GSTIN verification (${normalized || "missing"}).`,
+        };
+      }),
+    parseReceipt: (req) =>
+      triggerWorkflow("receipt-parse", req, (input) => {
+        const amountMatch = input.rawText.match(/(?:rs\.?|inr|₹)?\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)/i);
+        const totalAmount = amountMatch ? Number(amountMatch[1].replace(/,/g, "")) : 0;
+        const taxAmount = Math.round(totalAmount * 0.18 * 100) / 100;
+        const firstLine = input.rawText.split(/\r?\n/).map((s) => s.trim()).find(Boolean) || "Community Vendor";
+        const category = /electric|bulb|wire/i.test(input.rawText)
+          ? "ELECTRICAL"
+          : /water|tank|plumb/i.test(input.rawText)
+            ? "UTILITIES"
+            : /clean|housekeep/i.test(input.rawText)
+              ? "HOUSEKEEPING"
+              : "MAINTENANCE";
+        return {
+          merchantName: firstLine.slice(0, 60),
+          totalAmount,
+          taxAmount,
+          category,
+          confidenceScore: totalAmount > 0 ? 0.86 : 0.45,
+        };
+      }),
+    formatStatutoryNotice: (req) =>
+      triggerWorkflow("notice-statutory-formatter", req, (input) => {
+        const urgent = input.priority === "URGENT" || input.priority === "HIGH";
+        const prefix = urgent ? "[OFFICIAL CIRCULAR · ACTION REQUIRED]" : "[OFFICIAL COMMUNITY NOTICE]";
+        return {
+          formattedTitle: input.title.trim().startsWith("[") ? input.title.trim() : `${input.title.trim()} (Official Circular)`,
+          formattedBody: `${prefix}\n\nDear Residents${input.communityName ? ` of ${input.communityName}` : ""},\n\n${input.draftBody.trim()}\n\nIssued by: Management Committee\nCompliance Ref: MC-${new Date().getFullYear()}-STAT`,
+          complianceTag: urgent ? "STATUTORY_HIGH_PRIORITY" : "GENERAL_BYLAW_NOTICE",
+          requiresAcknowledgement: urgent,
+        };
+      }),
+    generateTournamentSchedule: (req) =>
+      triggerWorkflow("sports-fixture-scheduler", req, (input) => {
+        const players = Math.max(4, input.participantCount || 8);
+        const totalRounds = Math.ceil(Math.log2(players));
+        const rounds = Array.from({ length: totalRounds }, (_, i) => {
+          const matchesCount = Math.max(1, Math.ceil(players / Math.pow(2, i + 1)));
+          const label =
+            i === totalRounds - 1
+              ? "Finals"
+              : i === totalRounds - 2
+                ? "Semi-Finals"
+                : `Round ${i + 1}`;
+          return {
+            round: i + 1,
+            label,
+            matchesCount,
+            slotHint: `${input.venueName || "Main Court"} · Day ${i + 1} (${9 + i * 2}:00 AM)`,
+          };
+        });
+        return {
+          format: players <= 6 ? "Round Robin" : "Knockout Bracket",
+          totalRounds,
+          estimatedDurationHours: Math.max(2, Math.ceil(players * 0.5)),
+          rounds,
+        };
+      }),
+    moderateFeedContent: (req) =>
+      triggerWorkflow("community-feed-moderator", req, (input) => {
+        const flags: string[] = [];
+        if (/\b(spam|scam|lottery|crypto giveaway)\b/i.test(input.content)) flags.push("SPAM_SIGNAL");
+        if (/\b(abuse|hate|threat)\b/i.test(input.content)) flags.push("HARASSMENT_SIGNAL");
+        return {
+          approved: flags.length === 0,
+          riskScore: flags.length * 45,
+          flags,
+          guidance: flags.length === 0 ? "Content aligns with community guidelines." : "Flagged for moderator review.",
         };
       }),
   };

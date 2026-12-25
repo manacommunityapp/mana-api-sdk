@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { createAutomationApi } from "./automation";
+import { createAutomationApi, evaluateTrustCheck } from "./automation";
 
 describe("createAutomationApi", () => {
-  it("falls back cleanly when n8n webhook is unreachable", async () => {
+  it("falls back cleanly across core AI workflows when n8n webhook is unreachable", async () => {
     const api = createAutomationApi({
       webhookBaseUrl: "http://127.0.0.1:5999/webhook",
       fetchImpl: (async () => {
@@ -31,6 +31,57 @@ describe("createAutomationApi", () => {
     expect(lease.data.gstAmount).toBe(19800);
     expect(lease.data.tdsDeduction).toBe(11000);
     expect(lease.data.netPayableByTenant).toBe(118800);
+
+    const kyc = await api.screenCommercialTenantKyc({
+      tenantName: "Blue Dart Retail Express",
+      gstin: "29AABCS1429B1Z1",
+    });
+    expect(kyc.data.gstinValid).toBe(true);
+    expect(kyc.data.kycVerdict).toBe("CLEARED");
+
+    const receipt = await api.parseReceipt({
+      rawText: "Deccan Electricals\nLED Corridor Fixtures\nTotal ₹14500",
+    });
+    expect(receipt.data.merchantName).toBe("Deccan Electricals");
+    expect(receipt.data.totalAmount).toBe(14500);
+    expect(receipt.data.category).toBe("ELECTRICAL");
+
+    const notice = await api.formatStatutoryNotice({
+      title: "Annual Fire Drill",
+      draftBody: "Mandatory evacuation drill Saturday 10 AM.",
+      priority: "HIGH",
+      communityName: "Oakridge Residency",
+    });
+    expect(notice.data.requiresAcknowledgement).toBe(true);
+    expect(notice.data.formattedBody).toContain("OFFICIAL CIRCULAR");
+
+    const schedule = await api.generateTournamentSchedule({
+      tournamentName: "Winter Badminton Open",
+      sport: "Badminton",
+      participantCount: 16,
+      venueName: "Indoor Court 1",
+    });
+    expect(schedule.data.totalRounds).toBe(4);
+    expect(schedule.data.rounds[3].label).toBe("Finals");
+  });
+
+  it("enforces Human-in-the-Loop Trust Check approval gate for high-impact actions", () => {
+    const high = evaluateTrustCheck({
+      actionKey: "cpos-lease-escalation",
+      summary: "Apply 10% rent escalation",
+      financialImpactInr: 118800,
+      mutatesLegalOrKyc: true,
+    });
+    expect(high.requiresHumanApproval).toBe(true);
+    expect(high.riskLevel).toBe("HIGH");
+    expect(high.reasons.length).toBeGreaterThanOrEqual(2);
+
+    const low = evaluateTrustCheck({
+      actionKey: "sports-fixture-draft",
+      summary: "Preview tournament bracket",
+    });
+    expect(low.requiresHumanApproval).toBe(false);
+    expect(low.riskLevel).toBe("LOW");
   });
 
   it("returns live n8n workflow response when online", async () => {

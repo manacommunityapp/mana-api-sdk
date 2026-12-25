@@ -44,15 +44,27 @@ export { createCposCrmApi } from "./crm";
 export type { CposCrmApi } from "./crm";
 export { createEcosystemApi } from "./ecosystem";
 export type { EcosystemApi } from "./ecosystem";
-export { createAutomationApi } from "./automation";
+export { createAutomationApi, evaluateTrustCheck } from "./automation";
 export type {
   AutomationApi,
   AutomationClientOptions,
   AutomationExecutionResult,
+  AutomationFeedModerationRequest,
+  AutomationFeedModerationResult,
+  AutomationFixtureScheduleRequest,
+  AutomationFixtureScheduleResult,
   AutomationLeaseEscalationRequest,
   AutomationLeaseEscalationResult,
+  AutomationReceiptParseRequest,
+  AutomationReceiptParseResult,
+  AutomationStatutoryNoticeRequest,
+  AutomationStatutoryNoticeResult,
+  AutomationTenantKycRequest,
+  AutomationTenantKycResult,
   AutomationTicketTriageAnalysis,
   AutomationTicketTriageRequest,
+  AutomationTrustCheckDecision,
+  AutomationTrustCheckRequest,
 } from "./automation";
 export type {
   ApiResponseEnvelope,
