@@ -119,5 +119,21 @@ describe("backend contracts", () => {
     ]);
     expect(await createWorkforceApi(jobs.client).getHomesAssignments(10)).toMatchObject([{ id: 2 }]);
     expect(jobs.sent().url).toBe("/api/v1/mw/operational/orgs/10/assignments");
+
+    const wb = backend([
+      {
+        planType: "BASIC",
+        displayName: "Basic Wellness Box",
+        description: "Daily whole-food breakfast kit",
+        pricePerMonth: 1999,
+        pricePerDelivery: 77,
+        deliveriesPerMonth: 26,
+        includedFeatures: [],
+        boxContentsSummary: [],
+      },
+    ]);
+    const plans = await createEcosystemApi(wb.client).getWellnessBasketPlans();
+    expect(wb.sent().url).toBe("/api/v1/wellness-basket/plans");
+    expect(plans[0]).toMatchObject({ planType: "BASIC", displayName: "Basic Wellness Box", pricePerMonth: 1999 });
   });
 });

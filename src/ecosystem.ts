@@ -23,7 +23,17 @@ import type {
   VehicleCareSummary,
   VoucherSummary,
   WellnessBasketPlanSummary,
+  WellnessClusterSummary,
+  WellnessDailyOrdersResult,
+  WellnessMenuWeekSummary,
+  WellnessNutritionSummary,
+  WellnessPausePayload,
   WellnessProfileSummary,
+  WellnessSubscribePayload,
+  WellnessSubscriberSummary,
+  WellnessSwapRequestPayload,
+  WellnessSwapSummary,
+  WellnessSwapWindowStatus,
 } from "@manacommunityapp/types";
 
 export type SosEmergencyType =
@@ -147,6 +157,23 @@ export interface EcosystemApi {
   getWellnessProfile(): Promise<WellnessProfileSummary>;
   updateWellnessProfile(payload: WellnessProfileSummary): Promise<WellnessProfileSummary>;
   getWellnessBasketPlans(): Promise<WellnessBasketPlanSummary[]>;
+  getWellnessSubscription(): Promise<WellnessSubscriberSummary>;
+  subscribeWellnessBasket(payload: WellnessSubscribePayload): Promise<WellnessSubscriberSummary>;
+  pauseWellnessBasket(payload: WellnessPausePayload): Promise<WellnessSubscriberSummary>;
+  resumeWellnessBasket(): Promise<WellnessSubscriberSummary>;
+  cancelWellnessBasket(): Promise<{ message: string }>;
+  getWellnessMenuWeek(weekStartDate?: string): Promise<WellnessMenuWeekSummary>;
+  getWellnessSwapWindow(): Promise<WellnessSwapWindowStatus>;
+  requestWellnessSwap(payload: WellnessSwapRequestPayload): Promise<WellnessSwapSummary>;
+  getMyWellnessSwaps(): Promise<WellnessSwapSummary[]>;
+  getWellnessClusters(): Promise<WellnessClusterSummary[]>;
+  getWellnessClusterBySociety(societyName: string): Promise<WellnessClusterSummary>;
+  getWellnessNutrition(productId: number): Promise<WellnessNutritionSummary>;
+  getPendingWellnessSwaps(): Promise<WellnessSwapSummary[]>;
+  approveWellnessSwap(swapId: number): Promise<WellnessSwapSummary>;
+  rejectWellnessSwap(swapId: number, reason: string): Promise<WellnessSwapSummary>;
+  updateWellnessClusterStatus(clusterId: number, status: string): Promise<WellnessClusterSummary>;
+  triggerWellnessDailyOrders(targetDate?: string): Promise<WellnessDailyOrdersResult>;
   getSchoolBuses(): Promise<SchoolBusSummary[]>;
   getSmartMeters(): Promise<SmartMeterSummary[]>;
   createSmartMeter(payload: { meterNumber: string; utilityType: SmartMeterUtility; flatNumber: string; location?: string }): Promise<SmartMeterSummary>;
@@ -209,6 +236,37 @@ export function createEcosystemApi(client: ApiClient): EcosystemApi {
     getWellnessProfile: () => client.get("/wellness/profile"),
     updateWellnessProfile: (payload) => client.put("/wellness/profile", payload),
     getWellnessBasketPlans: () => client.get("/v1/wellness-basket/plans"),
+    getWellnessSubscription: () => client.get("/v1/wellness-basket/subscription"),
+    subscribeWellnessBasket: (payload) => client.post("/v1/wellness-basket/subscribe", payload),
+    pauseWellnessBasket: (payload) => client.post("/v1/wellness-basket/subscription/pause", payload),
+    resumeWellnessBasket: () => client.post("/v1/wellness-basket/subscription/resume", {}),
+    cancelWellnessBasket: () => client.delete("/v1/wellness-basket/subscription"),
+    getWellnessMenuWeek: (weekStartDate) =>
+      client.get(
+        weekStartDate
+          ? `/v1/wellness-basket/menu/week?weekStartDate=${encodeURIComponent(weekStartDate)}`
+          : "/v1/wellness-basket/menu/week",
+      ),
+    getWellnessSwapWindow: () => client.get("/v1/wellness-basket/menu/swap-window"),
+    requestWellnessSwap: (payload) => client.post("/v1/wellness-basket/menu/swap", payload),
+    getMyWellnessSwaps: () => client.get("/v1/wellness-basket/menu/swaps"),
+    getWellnessClusters: () => client.get("/v1/wellness-basket/clusters"),
+    getWellnessClusterBySociety: (societyName) =>
+      client.get(`/v1/wellness-basket/cluster/${encodeURIComponent(societyName)}`),
+    getWellnessNutrition: (productId) => client.get(`/v1/wellness-basket/nutrition/${productId}`),
+    getPendingWellnessSwaps: () => client.get("/v1/wellness-basket/admin/swaps/pending"),
+    approveWellnessSwap: (swapId) => client.patch(`/v1/wellness-basket/admin/swaps/${swapId}/approve`, {}),
+    rejectWellnessSwap: (swapId, reason) =>
+      client.patch(`/v1/wellness-basket/admin/swaps/${swapId}/reject`, { reason }),
+    updateWellnessClusterStatus: (clusterId, status) =>
+      client.patch(`/v1/wellness-basket/admin/clusters/${clusterId}/status?status=${encodeURIComponent(status)}`, {}),
+    triggerWellnessDailyOrders: (targetDate) =>
+      client.post(
+        targetDate
+          ? `/v1/wellness-basket/admin/trigger-daily-orders?targetDate=${encodeURIComponent(targetDate)}`
+          : "/v1/wellness-basket/admin/trigger-daily-orders",
+        {},
+      ),
     getSchoolBuses: () => client.get("/mobility/school-bus/buses"),
     getSmartMeters: async () => (await client.get<SmartMeterRecord[]>("/v1/iot/meters")).map(toSmartMeter),
     createSmartMeter: async ({ meterNumber, utilityType, flatNumber, location }) =>

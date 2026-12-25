@@ -43,6 +43,8 @@ export type { ProcurementHubApi, SupplierProcurementApi } from "./procurement";
 export { createCposCrmApi } from "./crm";
 export type { CposCrmApi } from "./crm";
 export { createEcosystemApi } from "./ecosystem";
+export { createAcademyApi } from "./academy";
+export type { AcademyApi, AcademyProgramsFilter, AcademyEnrollPayload } from "./academy";
 export type {
   EcosystemApi,
   KittyCirclePrivacy,
@@ -317,6 +319,17 @@ export type {
   BbpsBillerSummary,
   WellnessProfileSummary,
   WellnessBasketPlanSummary,
+  WellnessNutritionSummary,
+  WellnessMenuDaySummary,
+  WellnessMenuWeekSummary,
+  WellnessSubscriberSummary,
+  WellnessSubscribePayload,
+  WellnessPausePayload,
+  WellnessSwapWindowStatus,
+  WellnessSwapRequestPayload,
+  WellnessSwapSummary,
+  WellnessClusterSummary,
+  WellnessDailyOrdersResult,
   SchoolBusSummary,
   SmartMeterSummary,
   AdTechCampaignSummary,
@@ -334,6 +347,8 @@ export type {
 } from "@manacommunityapp/types";
 
 export { createUnifiedPaymentApi } from "./payments";
+export { createFreshApi } from "./fresh";
+export type { FreshApi } from "./fresh";
 export type {
   PaymentGateway,
   PaymentReferenceType,
