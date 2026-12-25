@@ -47,6 +47,8 @@ export { createAcademyApi } from "./academy";
 export type { AcademyApi, AcademyProgramsFilter, AcademyEnrollPayload } from "./academy";
 export { createFreshApi } from "./fresh";
 export type { FreshApi } from "./fresh";
+export { createPortalModulesApi } from "./portal-modules";
+export type { PortalModulesApi, PortalRecord } from "./portal-modules";
 export type {
   EcosystemApi,
   KittyCirclePrivacy,
