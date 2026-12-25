@@ -32,6 +32,8 @@ export { createServiceProviderApi } from "./service-provider";
 export type { ServiceProviderApi } from "./service-provider";
 export { createHealthcareApi } from "./healthcare";
 export type { HealthcareApi } from "./healthcare";
+export { createHealthIntelligenceApi } from "./health-intelligence";
+export type { HealthIntelligenceApi } from "./health-intelligence";
 export { createAnalyticsHubApi, ANALYTICS_HUB_ENDPOINTS } from "./analytics";
 export type { AnalyticsHubApi, AnalyticsDateRange } from "./analytics";
 export { createWorkforceApi } from "./hrm";
