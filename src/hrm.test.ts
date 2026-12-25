@@ -64,11 +64,11 @@ describe("@manacommunityapp/api-sdk workforce/HRM API", () => {
     expect(client.get).toHaveBeenCalledWith("/v1/mw/forecasting/10/summary", undefined);
 
     await wf.getHomesAssignments(10);
-    expect(client.get).toHaveBeenCalledWith("/v1/mw/integrations/homes/10/assignments", undefined);
+    expect(client.get).toHaveBeenCalledWith("/v1/mw/operational/orgs/10/assignments", undefined);
 
     await wf.completeSportsAssignment(10, 99, 5, "Great event support");
     expect(client.put).toHaveBeenCalledWith(
-      "/v1/mw/integrations/sports/10/assignments/99/complete",
+      "/v1/mw/operational/orgs/10/assignments/99/complete",
       { performanceScore: 5, notes: "Great event support" },
       undefined,
     );
