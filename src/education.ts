@@ -274,6 +274,12 @@ export interface EducationErpApi {
   getEduSysConnector(institutionId: number): Promise<EduRecord>;
   saveEduSysConnector(institutionId: number, payload: EduRecord): Promise<EduRecord>;
   triggerEduSysSync(institutionId: number, payload?: EduRecord): Promise<EduRecord>;
+  listEduSysRuns(institutionId: number): Promise<EduRecord[]>;
+  retryEduSysRun(institutionId: number, runId: number, payload?: EduRecord): Promise<EduRecord>;
+  listEduSysDeadLetters(institutionId: number): Promise<EduRecord[]>;
+  resolveEduSysDeadLetter(institutionId: number, deadLetterId: number, payload?: EduRecord): Promise<EduRecord>;
+  pauseEduSysConnector(institutionId: number): Promise<EduRecord>;
+  resumeEduSysConnector(institutionId: number): Promise<EduRecord>;
   getModules(institutionId: number): Promise<EducationModuleState>;
   updateModuleOverrides(institutionId: number, overrides: Record<string, boolean>): Promise<EducationModuleState>;
   listSubscriptionPlans(): Promise<EduRecord[]>;
@@ -542,6 +548,12 @@ export function createEducationApi(api: ApiClient): EducationErpApi {
     getEduSysConnector: (id) => getObj(api, inst(id, "/edusys/connector")),
     saveEduSysConnector: (id, payload) => api.put<EduRecord>(inst(id, "/edusys/connector"), payload),
     triggerEduSysSync: (id, payload = {}) => api.post<EduRecord>(inst(id, "/edusys/sync"), payload),
+    listEduSysRuns: (id) => getList(api, inst(id, "/edusys/runs")),
+    retryEduSysRun: (id, runId, payload = {}) => api.post<EduRecord>(inst(id, `/edusys/runs/${runId}/retry`), payload),
+    listEduSysDeadLetters: (id) => getList(api, inst(id, "/edusys/dead-letters")),
+    resolveEduSysDeadLetter: (id, deadLetterId, payload = {}) => api.post<EduRecord>(inst(id, `/edusys/dead-letters/${deadLetterId}/resolve`), payload),
+    pauseEduSysConnector: (id) => api.post<EduRecord>(inst(id, "/edusys/pause"), {}),
+    resumeEduSysConnector: (id) => api.post<EduRecord>(inst(id, "/edusys/resume"), {}),
     getModules: (id) => api.get<EducationModuleState>(inst(id, "/modules")),
     updateModuleOverrides: (id, overrides) => api.put<EducationModuleState>(inst(id, "/modules/overrides"), { overrides }),
     listSubscriptionPlans: () => getList(api, "/education/subscription-plans"),

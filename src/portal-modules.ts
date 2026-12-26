@@ -308,6 +308,59 @@ export interface PortalModulesApi {
   listPartnerKeys(): Promise<PortalRecord[]>;
   rotatePartnerKeys(payload?: PortalRecord): Promise<PortalRecord>;
   listPartnerDeprecationLaggards(): Promise<PortalRecord[]>;
+
+  // Resident Insurance, UPI & AI Chat
+  listInsuranceCatalogue(): Promise<PortalRecord[]>;
+  listInsurancePolicies(): Promise<PortalRecord[]>;
+  addInsurancePolicy(payload: PortalRecord): Promise<PortalRecord>;
+  listInsuranceConsents(): Promise<PortalRecord[]>;
+  grantInsuranceConsent(payload: PortalRecord): Promise<PortalRecord>;
+  withdrawInsuranceConsent(id: number | string): Promise<PortalRecord>;
+  requestInsuranceQuote(payload: PortalRecord): Promise<PortalRecord>;
+  listClaimsAssistance(): Promise<PortalRecord[]>;
+  createClaimAssistance(payload: PortalRecord): Promise<PortalRecord>;
+  listGroupEnquiries(): Promise<PortalRecord[]>;
+  createGroupEnquiry(payload: PortalRecord): Promise<PortalRecord>;
+  listMyPaymentTransactions(): Promise<PortalRecord[]>;
+  sendAiChat(message: string, conversationId?: number): Promise<PortalRecord>;
+
+  // Household & Daily Help
+  getMyHousehold(): Promise<PortalRecord>;
+  listHouseholdVehicles(): Promise<PortalRecord[]>;
+  addHouseholdVehicle(payload: PortalRecord): Promise<PortalRecord>;
+  deleteHouseholdVehicle(vehicleId: number | string): Promise<void>;
+  listMyHouseholdStaff(): Promise<PortalRecord[]>;
+  getDailyHelpAttendanceHistory(staffUuid?: string): Promise<PortalRecord[]>;
+  settleDailyHelpSalary(payload: PortalRecord): Promise<PortalRecord>;
+
+  // Operations Terminals: Intercom, Matrix, Devices/Lobby & Bus Crew
+  listIntercomDevices(): Promise<PortalRecord[]>;
+  listIntercomCalls(): Promise<PortalRecord[]>;
+  initiateIntercomCall(payload: PortalRecord): Promise<PortalRecord>;
+  unlockIntercomDevice(deviceId: number | string): Promise<PortalRecord>;
+  evaluateOemWakeup(payload: PortalRecord): Promise<PortalRecord>;
+  runFamilyRace(payload: PortalRecord): Promise<PortalRecord>;
+  listCommunityDevices(): Promise<PortalRecord[]>;
+  registerCommunityDevice(payload: PortalRecord): Promise<PortalRecord>;
+  approveCommunityDevice(id: number | string): Promise<PortalRecord>;
+  toggleCommunityDeviceBlocked(id: number | string, blocked: boolean): Promise<PortalRecord>;
+  getDeviceDisplayFeed(): Promise<PortalRecord>;
+  listCrewBuses(): Promise<PortalRecord[]>;
+  getCrewBus(busId: number | string): Promise<PortalRecord>;
+  startCrewTrip(busId: number | string, direction: string): Promise<PortalRecord>;
+  endCrewTrip(busId: number | string): Promise<PortalRecord>;
+  markCrewChild(busId: number | string, childId: number | string, mark: string): Promise<PortalRecord>;
+
+  // Event Admin Venues, Tasks & Volunteers
+  listEventVenues(): Promise<PortalRecord[]>;
+  createEventVenue(payload: PortalRecord): Promise<PortalRecord>;
+  deleteEventVenue(id: number | string): Promise<void>;
+  listEventTasks(): Promise<PortalRecord[]>;
+  createEventTask(payload: PortalRecord): Promise<PortalRecord>;
+  toggleEventTask(id: number | string): Promise<PortalRecord>;
+  listEventVolunteers(): Promise<PortalRecord[]>;
+  createEventVolunteer(payload: PortalRecord): Promise<PortalRecord>;
+  checkInEventVolunteer(id: number | string): Promise<PortalRecord>;
 }
 
 function asArray(value: unknown): PortalRecord[] {
@@ -641,5 +694,58 @@ export function createPortalModulesApi(api: ApiClient): PortalModulesApi {
     listPartnerKeys: () => getList(api, "/v1/partners/keys"),
     rotatePartnerKeys: (payload = {}) => api.post<PortalRecord>("/v1/partners/keys/rotate", payload),
     listPartnerDeprecationLaggards: () => getList(api, "/v1/partners/deprecation/laggards"),
+
+    // Resident Insurance, UPI & AI Chat
+    listInsuranceCatalogue: () => getList(api, "/insurance/catalogue"),
+    listInsurancePolicies: () => getList(api, "/insurance/policies"),
+    addInsurancePolicy: (payload) => api.post<PortalRecord>("/insurance/policies", payload),
+    listInsuranceConsents: () => getList(api, "/insurance/consents"),
+    grantInsuranceConsent: (payload) => api.post<PortalRecord>("/insurance/consents", payload),
+    withdrawInsuranceConsent: (id) => api.post<PortalRecord>(`/insurance/consents/${id}/withdraw`, {}),
+    requestInsuranceQuote: (payload) => api.post<PortalRecord>("/insurance/quote-requests", payload),
+    listClaimsAssistance: () => getList(api, "/insurance/claims-assistance"),
+    createClaimAssistance: (payload) => api.post<PortalRecord>("/insurance/claims-assistance", payload),
+    listGroupEnquiries: () => getList(api, "/insurance/group-enquiries"),
+    createGroupEnquiry: (payload) => api.post<PortalRecord>("/insurance/group-enquiries", payload),
+    listMyPaymentTransactions: () => getList(api, "/payments/my-transactions"),
+    sendAiChat: (message, conversationId) => api.post<PortalRecord>("/v1/ai/chat", { message, conversationId }),
+
+    // Household & Daily Help
+    getMyHousehold: () => getObj(api, "/households/my"),
+    listHouseholdVehicles: () => getList(api, "/households/my/vehicles"),
+    addHouseholdVehicle: (payload) => api.post<PortalRecord>("/households/my/vehicles", payload),
+    deleteHouseholdVehicle: (vehicleId) => api.delete<void>(`/households/my/vehicles/${vehicleId}`),
+    listMyHouseholdStaff: () => getList(api, "/staff/household/my-staff"),
+    getDailyHelpAttendanceHistory: (staffUuid) => getList(api, staffUuid ? `/daily-help/attendance/history?staffUuid=${encodeURIComponent(staffUuid)}` : "/daily-help/attendance/history"),
+    settleDailyHelpSalary: (payload) => api.post<PortalRecord>("/daily-help/salary/settle", payload),
+
+    // Operations Terminals: Intercom, Matrix, Devices/Lobby & Bus Crew
+    listIntercomDevices: () => getList(api, "/intercom/devices"),
+    listIntercomCalls: () => getList(api, "/intercom/calls/recent"),
+    initiateIntercomCall: (payload) => api.post<PortalRecord>("/intercom/calls/initiate", payload),
+    unlockIntercomDevice: (deviceId) => api.post<PortalRecord>(`/intercom/devices/${deviceId}/unlock`, {}),
+    evaluateOemWakeup: (payload) => api.post<PortalRecord>("/notifications/matrix/oem-wakeup", payload),
+    runFamilyRace: (payload) => api.post<PortalRecord>("/notifications/matrix/family-race", payload),
+    listCommunityDevices: () => getList(api, "/v1/devices"),
+    registerCommunityDevice: (payload) => api.post<PortalRecord>("/v1/devices/register", payload),
+    approveCommunityDevice: (id) => api.put<PortalRecord>(`/v1/devices/${id}/approve`, {}),
+    toggleCommunityDeviceBlocked: (id, blocked) => api.put<PortalRecord>(`/v1/devices/${id}/blocked`, { blocked }),
+    getDeviceDisplayFeed: () => getObj(api, "/v1/devices/display/feed"),
+    listCrewBuses: () => getList(api, "/school-bus/crew/buses"),
+    getCrewBus: (busId) => getObj(api, `/school-bus/crew/buses/${busId}`),
+    startCrewTrip: (busId, direction) => api.post<PortalRecord>(`/school-bus/crew/buses/${busId}/trip/start`, { direction }),
+    endCrewTrip: (busId) => api.post<PortalRecord>(`/school-bus/crew/buses/${busId}/trip/end`, {}),
+    markCrewChild: (busId, childId, mark) => api.post<PortalRecord>(`/school-bus/crew/buses/${busId}/children/${childId}/${mark}`, {}),
+
+    // Event Admin Venues, Tasks & Volunteers
+    listEventVenues: () => getList(api, "/events/venues"),
+    createEventVenue: (payload) => api.post<PortalRecord>("/events/venues", payload),
+    deleteEventVenue: (id) => api.delete<void>(`/events/venues/${id}`),
+    listEventTasks: () => getList(api, "/events/tasks"),
+    createEventTask: (payload) => api.post<PortalRecord>("/events/tasks", payload),
+    toggleEventTask: (id) => api.put<PortalRecord>(`/events/tasks/${id}/toggle`, {}),
+    listEventVolunteers: () => getList(api, "/events/volunteers"),
+    createEventVolunteer: (payload) => api.post<PortalRecord>("/events/volunteers", payload),
+    checkInEventVolunteer: (id) => api.put<PortalRecord>(`/events/volunteers/${id}/check-in`, {}),
   };
 }
