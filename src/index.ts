@@ -364,3 +364,6 @@ export type {
   RazorpayVerification,
   UnifiedPaymentApi,
 } from "./payments";
+
+export { createAccessControlApi, portalsOpenedBy } from "./access-control";
+export type { AccessControlApi, PermissionModuleDto, RoleDetailsDto, RolePerson } from "./access-control";

@@ -1,0 +1,33 @@
+import { describe, expect, it, vi } from "vitest";
+import { createAccessControlApi, portalsOpenedBy } from "./access-control";
+import type { ApiClient } from "./http";
+
+describe("access control api", () => {
+  it("uses the server's role endpoints", async () => {
+    const client = {
+      get: vi.fn(async (path: string) => path.startsWith("/users")
+        ? { content: [{ id: 4, fullName: "Asha Rao", block: "A", flatNo: "101", email: "asha@example.test", role: "TREASURER, USER" }] }
+        : []),
+      post: vi.fn(async () => ({})), put: vi.fn(async () => undefined), delete: vi.fn(async () => undefined),
+    };
+    const api = createAccessControlApi(client as unknown as ApiClient);
+
+    await api.saveRole("POOL ATTENDANT", ["View Feed"]);
+    expect(client.put).toHaveBeenCalledWith("/roles/POOL%20ATTENDANT/permissions", ["View Feed"]);
+    await api.deleteRole("GARDENER");
+    expect(client.delete).toHaveBeenCalledWith("/roles/GARDENER");
+    await api.setPersonRoles(4, ["USER"]);
+    expect(client.put).toHaveBeenCalledWith("/users/4/role", { roles: ["USER"] });
+    expect(await api.searchPeople("asha & co")).toEqual([
+      { id: 4, name: "Asha Rao", detail: "A-101 · asha@example.test", roles: ["TREASURER", "USER"] },
+    ]);
+    expect(client.get).toHaveBeenLastCalledWith("/users?page=0&size=25&search=asha+%26+co");
+  });
+
+  it("tells which workspaces a role opens", () => {
+    expect(portalsOpenedBy("GARDENER", [])).toEqual(["Resident"]);
+    expect(portalsOpenedBy("GARDENER", ["Manage Gate"])).toContain("Operations");
+    expect(portalsOpenedBy("MEMBER", ["View Vendor Management"])).toEqual(["Resident"]);
+    expect(portalsOpenedBy("ADMIN", [])).not.toContain("Super Admin");
+  });
+});
