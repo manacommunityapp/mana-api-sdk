@@ -367,3 +367,6 @@ export type {
 
 export { createAccessControlApi, createMyAccessApi, portalsOpenedBy } from "./access-control";
 export type { AccessControlApi, AccessRequestDto, AccessRequestPageDto, AccessReviewDto, AccessReviewItemDto, AccessReviewOverviewDto, MyAccessApi, PermissionModuleDto, RoleChangeDto, RoleChangePageDto, RoleDetailsDto, RolePerson, TemporaryRoleDto } from "./access-control";
+
+export { createOpenPlatformApi } from "./open-platform";
+export type { OpenPlatformApi, OpenExploreListing, OpenExploreResponse, PersonalProfile, PersonalMemberships, PersonalActivity, PersonalAddress, PersonalAddressInput, PersonalAddressType, PublicSchoolSummary } from "./open-platform";
