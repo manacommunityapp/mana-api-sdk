@@ -49,6 +49,40 @@ export interface RoleChangePageDto {
   totalPages: number;
 }
 
+/** Someone asking for a role in their society. */
+export interface AccessRequestDto {
+  id: number;
+  role: string;
+  reason: string;
+  status: "PENDING" | "APPROVED" | "DECLINED" | "WITHDRAWN";
+  askedAt: string;
+  personId: number;
+  /** Null in a person's own list, and when the account is gone. */
+  personName: string | null;
+  currentRoles: string[];
+  /** Approving clears the permissions given to this person individually, as any role change does. */
+  replacesOwnPermissions: boolean;
+  decidedBy: string | null;
+  decidedAt: string | null;
+  decisionNote: string | null;
+}
+
+export interface AccessRequestPageDto {
+  content: AccessRequestDto[];
+  page: number;
+  size: number;
+  totalElements: number;
+  totalPages: number;
+}
+
+/** What anyone signed in may do: ask for a role in their own society, and follow the request. */
+export interface MyAccessApi {
+  getRequestableRoles(): Promise<string[]>;
+  getMyRequests(): Promise<AccessRequestDto[]>;
+  askForRole(role: string, reason: string): Promise<AccessRequestDto>;
+  withdrawRequest(id: number): Promise<AccessRequestDto>;
+}
+
 interface UserDto {
   id: number;
   fullName?: string | null;
@@ -73,6 +107,10 @@ export interface AccessControlApi {
   setPersonRoles(id: number, roles: string[]): Promise<void>;
   /** Newest first. A role also finds the people it was given to or taken from. */
   getHistory(role: string | null, page: number): Promise<RoleChangePageDto>;
+  /** Open requests first. */
+  getRequests(openOnly: boolean, page: number): Promise<AccessRequestPageDto>;
+  approveRequest(id: number, note: string): Promise<AccessRequestDto>;
+  declineRequest(id: number, note: string): Promise<AccessRequestDto>;
 }
 
 function toPerson(user: UserDto): RolePerson {
@@ -105,6 +143,18 @@ export function createAccessControlApi(client: ApiClient): AccessControlApi {
       if (name) params.set("role", name);
       return client.get<RoleChangePageDto>(`/roles/history?${params.toString()}`);
     },
+    getRequests: (openOnly, page) => client.get<AccessRequestPageDto>(`/access-requests?open=${openOnly}&page=${page}&size=25`),
+    approveRequest: (id, note) => client.post<AccessRequestDto>(`/access-requests/${id}/approve`, { note }),
+    declineRequest: (id, note) => client.post<AccessRequestDto>(`/access-requests/${id}/decline`, { note }),
+  };
+}
+
+export function createMyAccessApi(client: ApiClient): MyAccessApi {
+  return {
+    getRequestableRoles: () => client.get<string[]>("/access-requests/roles"),
+    getMyRequests: () => client.get<AccessRequestDto[]>("/access-requests/mine"),
+    askForRole: (role, reason) => client.post<AccessRequestDto>("/access-requests", { role, reason }),
+    withdrawRequest: (id) => client.post<AccessRequestDto>(`/access-requests/${id}/withdraw`, {}),
   };
 }
 

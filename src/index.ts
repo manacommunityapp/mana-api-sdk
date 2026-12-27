@@ -365,5 +365,5 @@ export type {
   UnifiedPaymentApi,
 } from "./payments";
 
-export { createAccessControlApi, portalsOpenedBy } from "./access-control";
-export type { AccessControlApi, PermissionModuleDto, RoleChangeDto, RoleChangePageDto, RoleDetailsDto, RolePerson } from "./access-control";
+export { createAccessControlApi, createMyAccessApi, portalsOpenedBy } from "./access-control";
+export type { AccessControlApi, AccessRequestDto, AccessRequestPageDto, MyAccessApi, PermissionModuleDto, RoleChangeDto, RoleChangePageDto, RoleDetailsDto, RolePerson } from "./access-control";
