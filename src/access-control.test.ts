@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { createAccessControlApi, portalsOpenedBy } from "./access-control";
+import { createAccessControlApi, createMyAccessApi, portalsOpenedBy } from "./access-control";
 import type { ApiClient } from "./http";
 
 describe("access control api", () => {
@@ -26,6 +26,18 @@ describe("access control api", () => {
     expect(client.get).toHaveBeenLastCalledWith("/roles/history?page=2&size=25&role=POOL+ATTENDANT");
     await api.getHistory(null, 0);
     expect(client.get).toHaveBeenLastCalledWith("/roles/history?page=0&size=25");
+
+    await api.getRequests(true, 1);
+    expect(client.get).toHaveBeenLastCalledWith("/access-requests?open=true&page=1&size=25");
+    await api.approveRequest(7, "Welcome");
+    expect(client.post).toHaveBeenLastCalledWith("/access-requests/7/approve", { note: "Welcome" });
+    await api.declineRequest(7, "");
+    expect(client.post).toHaveBeenLastCalledWith("/access-requests/7/decline", { note: "" });
+    const mine = createMyAccessApi(client as unknown as ApiClient);
+    await mine.askForRole("GARDENER", "Lawn");
+    expect(client.post).toHaveBeenLastCalledWith("/access-requests", { role: "GARDENER", reason: "Lawn" });
+    await mine.withdrawRequest(7);
+    expect(client.post).toHaveBeenLastCalledWith("/access-requests/7/withdraw", {});
   });
 
   it("tells which workspaces a role opens", () => {
