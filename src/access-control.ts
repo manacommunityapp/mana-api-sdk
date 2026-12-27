@@ -30,12 +30,15 @@ export interface RolePerson {
 /** One change to a role, or to what a person holds. */
 export interface RoleChangeDto {
   id: number;
-  kind: "ROLE_CREATED" | "ROLE_DELETED" | "PERMISSIONS_CHANGED" | "PERMISSIONS_RESET" | "PERSON_ROLES_CHANGED" | "PERSON_PERMISSIONS_CHANGED";
+  kind: "ROLE_CREATED" | "ROLE_DELETED" | "PERMISSIONS_CHANGED" | "PERMISSIONS_RESET" | "PERSON_ROLES_CHANGED" | "PERSON_PERMISSIONS_CHANGED"
+    | "TEMPORARY_ROLE_GIVEN" | "TEMPORARY_ROLE_CHANGED" | "TEMPORARY_ROLE_ENDED" | "TEMPORARY_ROLE_EXPIRED";
   role: string | null;
   personId: number | null;
   personName: string | null;
   added: string[];
   removed: string[];
+  /** The last day of a temporary role. */
+  until?: string | null;
   /** Null when nobody was signed in, or the account is gone. */
   changedBy: string | null;
   changedAt: string;
@@ -55,6 +58,8 @@ export interface AccessRequestDto {
   role: string;
   reason: string;
   status: "PENDING" | "APPROVED" | "DECLINED" | "WITHDRAWN";
+  /** The last day it is wanted, or was given, for. Null means without an end date. */
+  until?: string | null;
   askedAt: string;
   personId: number;
   /** Null in a person's own list, and when the account is gone. */
@@ -75,11 +80,27 @@ export interface AccessRequestPageDto {
   totalPages: number;
 }
 
+/** A role held until a date, on top of the person's own. Days are written 2027-01-31 and both are included. */
+export interface TemporaryRoleDto {
+  id: number;
+  personId: number;
+  personName: string | null;
+  role: string;
+  from: string;
+  until: string;
+  started: boolean;
+  /** Making it permanent clears the permissions given to this person individually. */
+  replacesOwnPermissions: boolean;
+  givenBy: string | null;
+}
+
 /** What anyone signed in may do: ask for a role in their own society, and follow the request. */
 export interface MyAccessApi {
   getRequestableRoles(): Promise<string[]>;
   getMyRequests(): Promise<AccessRequestDto[]>;
-  askForRole(role: string, reason: string): Promise<AccessRequestDto>;
+  getMyTemporaryRoles(): Promise<TemporaryRoleDto[]>;
+  /** @param until the last day it is needed, or null for good */
+  askForRole(role: string, reason: string, until?: string | null): Promise<AccessRequestDto>;
   withdrawRequest(id: number): Promise<AccessRequestDto>;
 }
 
@@ -92,6 +113,8 @@ interface UserDto {
   flatNo?: string | null;
   role?: string | null;
   roles?: string[] | null;
+  /** Without those held until a date. */
+  permanentRoles?: string[] | null;
 }
 
 /** Role management. A society's admin works on their society's roles, a platform admin on the shared templates. */
@@ -109,13 +132,22 @@ export interface AccessControlApi {
   getHistory(role: string | null, page: number): Promise<RoleChangePageDto>;
   /** Open requests first. */
   getRequests(openOnly: boolean, page: number): Promise<AccessRequestPageDto>;
-  approveRequest(id: number, note: string): Promise<AccessRequestDto>;
+  /** @param until the last day to give it for, null for good; when left out, whatever was asked for */
+  approveRequest(id: number, note: string, until?: string | null): Promise<AccessRequestDto>;
   declineRequest(id: number, note: string): Promise<AccessRequestDto>;
+  /** Those that apply now or will later, soonest to end first. */
+  getTemporaryRoles(): Promise<TemporaryRoleDto[]>;
+  giveTemporaryRole(personId: number, role: string, from: string | null, until: string): Promise<TemporaryRoleDto>;
+  changeTemporaryRole(id: number, until: string): Promise<TemporaryRoleDto>;
+  endTemporaryRole(id: number): Promise<void>;
+  /** Makes it one of the person's permanent roles. */
+  keepTemporaryRole(id: number): Promise<void>;
 }
 
 function toPerson(user: UserDto): RolePerson {
   const home = [user.block, user.flatNo].filter(Boolean).join("-");
-  const roles = user.roles?.length ? user.roles : (user.role ?? "").split(",").map((role) => role.trim()).filter(Boolean);
+  const held = user.permanentRoles?.length ? user.permanentRoles : user.roles;
+  const roles = held?.length ? held : (user.role ?? "").split(",").map((role) => role.trim()).filter(Boolean);
   return {
     id: user.id,
     name: user.fullName || user.email || user.phone || `User ${user.id}`,
@@ -144,8 +176,13 @@ export function createAccessControlApi(client: ApiClient): AccessControlApi {
       return client.get<RoleChangePageDto>(`/roles/history?${params.toString()}`);
     },
     getRequests: (openOnly, page) => client.get<AccessRequestPageDto>(`/access-requests?open=${openOnly}&page=${page}&size=25`),
-    approveRequest: (id, note) => client.post<AccessRequestDto>(`/access-requests/${id}/approve`, { note }),
+    approveRequest: (id, note, until) => client.post<AccessRequestDto>(`/access-requests/${id}/approve`, { note, until: until ?? null, permanent: until === null }),
     declineRequest: (id, note) => client.post<AccessRequestDto>(`/access-requests/${id}/decline`, { note }),
+    getTemporaryRoles: () => client.get<TemporaryRoleDto[]>("/temporary-roles"),
+    giveTemporaryRole: (personId, name, from, until) => client.post<TemporaryRoleDto>("/temporary-roles", { personId, role: name, from, until }),
+    changeTemporaryRole: (id, until) => client.put<TemporaryRoleDto>(`/temporary-roles/${id}`, { until }),
+    endTemporaryRole: async (id) => { await client.post<unknown>(`/temporary-roles/${id}/end`, {}); },
+    keepTemporaryRole: async (id) => { await client.post<unknown>(`/temporary-roles/${id}/permanent`, {}); },
   };
 }
 
@@ -153,7 +190,8 @@ export function createMyAccessApi(client: ApiClient): MyAccessApi {
   return {
     getRequestableRoles: () => client.get<string[]>("/access-requests/roles"),
     getMyRequests: () => client.get<AccessRequestDto[]>("/access-requests/mine"),
-    askForRole: (role, reason) => client.post<AccessRequestDto>("/access-requests", { role, reason }),
+    getMyTemporaryRoles: () => client.get<TemporaryRoleDto[]>("/temporary-roles/mine"),
+    askForRole: (role, reason, until) => client.post<AccessRequestDto>("/access-requests", { role, reason, until: until ?? null }),
     withdrawRequest: (id) => client.post<AccessRequestDto>(`/access-requests/${id}/withdraw`, {}),
   };
 }

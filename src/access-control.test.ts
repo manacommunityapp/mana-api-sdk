@@ -30,14 +30,43 @@ describe("access control api", () => {
     await api.getRequests(true, 1);
     expect(client.get).toHaveBeenLastCalledWith("/access-requests?open=true&page=1&size=25");
     await api.approveRequest(7, "Welcome");
-    expect(client.post).toHaveBeenLastCalledWith("/access-requests/7/approve", { note: "Welcome" });
+    expect(client.post).toHaveBeenLastCalledWith("/access-requests/7/approve", { note: "Welcome", until: null, permanent: false });
     await api.declineRequest(7, "");
     expect(client.post).toHaveBeenLastCalledWith("/access-requests/7/decline", { note: "" });
     const mine = createMyAccessApi(client as unknown as ApiClient);
     await mine.askForRole("GARDENER", "Lawn");
-    expect(client.post).toHaveBeenLastCalledWith("/access-requests", { role: "GARDENER", reason: "Lawn" });
+    expect(client.post).toHaveBeenLastCalledWith("/access-requests", { role: "GARDENER", reason: "Lawn", until: null });
     await mine.withdrawRequest(7);
     expect(client.post).toHaveBeenLastCalledWith("/access-requests/7/withdraw", {});
+  });
+
+  it("gives, changes and ends temporary roles", async () => {
+    const calls: unknown[][] = [];
+    const answer = (method: string) => vi.fn(async (...args: unknown[]) => { calls.push([method, ...args]); return []; });
+    const client = { get: answer("GET"), post: answer("POST"), put: answer("PUT"), delete: answer("DELETE") } as never;
+    const api = createAccessControlApi(client);
+    await api.getTemporaryRoles();
+    await api.giveTemporaryRole(4, "GARDENER", null, "2027-01-31");
+    await api.changeTemporaryRole(7, "2027-02-28");
+    await api.endTemporaryRole(7);
+    await api.keepTemporaryRole(7);
+    await api.approveRequest(3, "", "2027-01-31");
+    await api.approveRequest(3, "", null);
+    await api.approveRequest(3, "");
+    await createMyAccessApi(client).askForRole("GARDENER", "Cover", "2027-01-31");
+    await createMyAccessApi(client).getMyTemporaryRoles();
+    expect(calls).toEqual([
+      ["GET", "/temporary-roles"],
+      ["POST", "/temporary-roles", { personId: 4, role: "GARDENER", from: null, until: "2027-01-31" }],
+      ["PUT", "/temporary-roles/7", { until: "2027-02-28" }],
+      ["POST", "/temporary-roles/7/end", {}],
+      ["POST", "/temporary-roles/7/permanent", {}],
+      ["POST", "/access-requests/3/approve", { note: "", until: "2027-01-31", permanent: false }],
+      ["POST", "/access-requests/3/approve", { note: "", until: null, permanent: true }],
+      ["POST", "/access-requests/3/approve", { note: "", until: null, permanent: false }],
+      ["POST", "/access-requests", { role: "GARDENER", reason: "Cover", until: "2027-01-31" }],
+      ["GET", "/temporary-roles/mine"],
+    ]);
   });
 
   it("tells which workspaces a role opens", () => {
