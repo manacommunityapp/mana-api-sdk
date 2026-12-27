@@ -22,6 +22,10 @@ describe("access control api", () => {
       { id: 4, name: "Asha Rao", detail: "A-101 · asha@example.test", roles: ["TREASURER", "USER"] },
     ]);
     expect(client.get).toHaveBeenLastCalledWith("/users?page=0&size=25&search=asha+%26+co");
+    await api.getHistory("POOL ATTENDANT", 2);
+    expect(client.get).toHaveBeenLastCalledWith("/roles/history?page=2&size=25&role=POOL+ATTENDANT");
+    await api.getHistory(null, 0);
+    expect(client.get).toHaveBeenLastCalledWith("/roles/history?page=0&size=25");
   });
 
   it("tells which workspaces a role opens", () => {

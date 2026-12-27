@@ -366,4 +366,4 @@ export type {
 } from "./payments";
 
 export { createAccessControlApi, portalsOpenedBy } from "./access-control";
-export type { AccessControlApi, PermissionModuleDto, RoleDetailsDto, RolePerson } from "./access-control";
+export type { AccessControlApi, PermissionModuleDto, RoleChangeDto, RoleChangePageDto, RoleDetailsDto, RolePerson } from "./access-control";
