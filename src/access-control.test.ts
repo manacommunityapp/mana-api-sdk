@@ -69,6 +69,26 @@ describe("access control api", () => {
     ]);
   });
 
+  it("starts, decides and finishes access reviews", async () => {
+    const calls: unknown[][] = [];
+    const answer = (method: string) => vi.fn(async (...args: unknown[]) => { calls.push([method, ...args]); return []; });
+    const api = createAccessControlApi({ get: answer("GET"), post: answer("POST"), put: answer("PUT") } as never);
+    await api.getReviews();
+    await api.startReview("2027-01-31");
+    await api.scheduleReviews(null);
+    await api.getReviewItems(5);
+    await api.decideReview(5, [8, 9], false);
+    await api.finishReview(5);
+    expect(calls).toEqual([
+      ["GET", "/access-reviews"],
+      ["POST", "/access-reviews", { dueOn: "2027-01-31" }],
+      ["PUT", "/access-reviews/schedule", { everyMonths: null }],
+      ["GET", "/access-reviews/5/items"],
+      ["POST", "/access-reviews/5/decisions", { items: [8, 9], keep: false }],
+      ["POST", "/access-reviews/5/finish", {}],
+    ]);
+  });
+
   it("tells which workspaces a role opens", () => {
     expect(portalsOpenedBy("GARDENER", [])).toEqual(["Resident"]);
     expect(portalsOpenedBy("GARDENER", ["Manage Gate"])).toContain("Operations");

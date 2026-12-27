@@ -94,6 +94,54 @@ export interface TemporaryRoleDto {
   givenBy: string | null;
 }
 
+/** One round of deciding who keeps which role. */
+export interface AccessReviewDto {
+  id: number;
+  startedAt: string;
+  /** Null when it started by itself, or the account is gone. */
+  startedBy: string | null;
+  /** The last day to decide. Nothing is taken away when it passes. */
+  dueOn: string;
+  finishedAt: string | null;
+  finishedBy: string | null;
+  kept: number;
+  removed: number;
+  /** Still to decide; in a finished review, those that nobody decided. */
+  open: number;
+}
+
+export interface AccessReviewOverviewDto {
+  current: AccessReviewDto | null;
+  /** The last finished ones, newest first. */
+  past: AccessReviewDto[];
+  /** How often one starts by itself; null when it does not. */
+  everyMonths: number | null;
+  nextOn: string | null;
+}
+
+export interface AccessReviewItemDto {
+  id: number;
+  personId: number;
+  /** Null when the account is gone. */
+  personName: string | null;
+  home: string | null;
+  /** Null for the permissions given to the person individually. */
+  role: string | null;
+  permissions: string[];
+  otherRoles: string[];
+  /** The account is switched off. */
+  accountOff: boolean;
+  /** False when it was lost in another way since the review started. */
+  held: boolean;
+  /** About the person looking, so another administrator decides it. */
+  mine: boolean;
+  /** Removing the role also removes the permissions given to this person individually. */
+  replacesOwnPermissions: boolean;
+  decision: "KEEP" | "REMOVE" | "GONE" | null;
+  decidedBy: string | null;
+  decidedAt: string | null;
+}
+
 /** What anyone signed in may do: ask for a role in their own society, and follow the request. */
 export interface MyAccessApi {
   getRequestableRoles(): Promise<string[]>;
@@ -142,6 +190,16 @@ export interface AccessControlApi {
   endTemporaryRole(id: number): Promise<void>;
   /** Makes it one of the person's permanent roles. */
   keepTemporaryRole(id: number): Promise<void>;
+  getReviews(): Promise<AccessReviewOverviewDto>;
+  /** @param dueOn the last day to decide; two weeks from now when null */
+  startReview(dueOn: string | null): Promise<AccessReviewOverviewDto>;
+  /** @param everyMonths 3, 6 or 12; null for no reviews by themselves */
+  scheduleReviews(everyMonths: number | null): Promise<AccessReviewOverviewDto>;
+  getReviewItems(reviewId: number): Promise<AccessReviewItemDto[]>;
+  /** Keeps, or takes away at once, what these items are about. All of them or, when one is refused, none. */
+  decideReview(reviewId: number, items: number[], keep: boolean): Promise<AccessReviewOverviewDto>;
+  /** What nobody decided stays as it is. */
+  finishReview(reviewId: number): Promise<AccessReviewOverviewDto>;
 }
 
 function toPerson(user: UserDto): RolePerson {
@@ -183,6 +241,12 @@ export function createAccessControlApi(client: ApiClient): AccessControlApi {
     changeTemporaryRole: (id, until) => client.put<TemporaryRoleDto>(`/temporary-roles/${id}`, { until }),
     endTemporaryRole: async (id) => { await client.post<unknown>(`/temporary-roles/${id}/end`, {}); },
     keepTemporaryRole: async (id) => { await client.post<unknown>(`/temporary-roles/${id}/permanent`, {}); },
+    getReviews: () => client.get<AccessReviewOverviewDto>("/access-reviews"),
+    startReview: (dueOn) => client.post<AccessReviewOverviewDto>("/access-reviews", { dueOn }),
+    scheduleReviews: (everyMonths) => client.put<AccessReviewOverviewDto>("/access-reviews/schedule", { everyMonths }),
+    getReviewItems: (id) => client.get<AccessReviewItemDto[]>(`/access-reviews/${id}/items`),
+    decideReview: (id, items, keep) => client.post<AccessReviewOverviewDto>(`/access-reviews/${id}/decisions`, { items, keep }),
+    finishReview: (id) => client.post<AccessReviewOverviewDto>(`/access-reviews/${id}/finish`, {}),
   };
 }
 
