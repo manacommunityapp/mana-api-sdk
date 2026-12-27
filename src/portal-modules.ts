@@ -431,8 +431,8 @@ export function createPortalModulesApi(api: ApiClient): PortalModulesApi {
     // Resident Marketplace Extended
     listMarketplaceDonations: () => getList(api, "/marketplace/donations"),
     createMarketplaceDonation: (payload) => api.post<PortalRecord>("/marketplace/donations", payload),
-    listLostFoundItems: () => getList(api, "/marketplace/lost-found"),
-    createLostFoundItem: (payload) => api.post<PortalRecord>("/marketplace/lost-found", payload),
+    listLostFoundItems: () => getList(api, "/marketplace/lost-and-found"),
+    createLostFoundItem: (payload) => api.post<PortalRecord>("/marketplace/lost-and-found", payload),
     listMarketplaceGroupOrders: () => getList(api, "/marketplace/group-orders"),
     createMarketplaceGroupOrder: (payload) => api.post<PortalRecord>("/marketplace/group-orders", payload),
     listAuctions: () => getList(api, "/auctions"),

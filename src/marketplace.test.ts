@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { createMarketplaceApi, MARKETPLACE_ENDPOINTS } from "./marketplace";
+import { createPortalModulesApi } from "./portal-modules";
 import type { ApiClient } from "./http";
 
 describe("@manacommunityapp/api-sdk marketplace API", () => {
@@ -110,5 +111,19 @@ describe("@manacommunityapp/api-sdk marketplace API", () => {
       coupon: { code: "SAVE10", discountValue: 10, minOrderAmount: 0, maxDiscount: 100 },
     });
     expect(await marketplace.validateCoupon("OLD", 500)).toEqual({ valid: false, discount: 0, message: "Coupon expired" });
+  });
+
+  it("uses the canonical hyphenated lost-and-found marketplace routes", async () => {
+    const client = {
+      get: vi.fn().mockResolvedValue([]),
+      post: vi.fn().mockResolvedValue({ id: 1 }),
+    } as unknown as ApiClient;
+    const ext = createPortalModulesApi(client);
+
+    await ext.listLostFoundItems();
+    await ext.createLostFoundItem({ title: "Keys", type: "LOST" });
+
+    expect(client.get).toHaveBeenCalledWith("/marketplace/lost-and-found");
+    expect(client.post).toHaveBeenCalledWith("/marketplace/lost-and-found", { title: "Keys", type: "LOST" });
   });
 });
