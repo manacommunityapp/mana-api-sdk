@@ -1,7 +1,15 @@
 export { createApiClient, ManaApiError } from "./http";
 export type { ApiClient, ApiClientOptions, RequestOptions, QueryValue, ManaApiErrorInit } from "./http";
 export { createAuthApi, AUTH_ENDPOINTS } from "./auth";
-export type { AuthApi, PublicKeyResponse } from "./auth";
+export type {
+  AuthApi,
+  AuthMessageResponse,
+  PublicKeyResponse,
+  RegisterAccountPayload,
+  ResetPasswordPayload,
+  SignupOtpPayload,
+  VerifySignupOtpPayload,
+} from "./auth";
 export { createMarketplaceApi, MARKETPLACE_ENDPOINTS } from "./marketplace";
 export type { MarketplaceApi } from "./marketplace";
 export { createCommunityAdminApi } from "./community";

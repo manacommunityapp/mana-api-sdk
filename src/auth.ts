@@ -15,6 +15,11 @@ export const AUTH_ENDPOINTS = {
   publicKey: "/auth/public-key",
   communities: "/auth/communities",
   switchCommunity: "/auth/switch-community",
+  sendSignupOtp: "/auth/send-signup-otp",
+  verifySignupOtp: "/auth/verify-signup-otp",
+  register: "/auth/register",
+  forgotPassword: "/auth/forgot-password",
+  resetPassword: "/auth/reset-password",
   me: "/users/me",
 } as const;
 
@@ -22,6 +27,44 @@ export interface PublicKeyResponse {
   publicKey: string;
   keyId?: string;
   algorithm?: string;
+}
+
+export interface AuthMessageResponse {
+  success?: boolean;
+  verified?: boolean;
+  message?: string;
+}
+
+export interface SignupOtpPayload {
+  email: string;
+  phone?: string;
+}
+
+export interface VerifySignupOtpPayload {
+  email: string;
+  phone?: string;
+  code: string;
+}
+
+export interface RegisterAccountPayload {
+  fullName: string;
+  email: string;
+  phone: string;
+  password: string;
+  gender?: string;
+  inviteCode?: string;
+  communityId?: number;
+  block?: string;
+  flatNo?: string;
+  emailOtpCode?: string;
+  consentToPrivacyNotice: boolean;
+  consentNoticeVersion?: string;
+}
+
+export interface ResetPasswordPayload {
+  email: string;
+  code: string;
+  newPassword: string;
 }
 
 export interface AuthApi {
@@ -32,6 +75,11 @@ export interface AuthApi {
   getMe(): Promise<StoredUser>;
   myCommunities(): Promise<MyCommunitiesResponse>;
   switchCommunity(communityId: number): Promise<SwitchCommunityResponse>;
+  sendSignupOtp(payload: SignupOtpPayload): Promise<AuthMessageResponse>;
+  verifySignupOtp(payload: VerifySignupOtpPayload): Promise<AuthMessageResponse>;
+  register(payload: RegisterAccountPayload): Promise<AuthResponse>;
+  forgotPassword(email: string): Promise<AuthMessageResponse>;
+  resetPassword(payload: ResetPasswordPayload): Promise<AuthMessageResponse>;
 }
 
 type UserProfileResponse = Omit<StoredUser, 'userId'> & {
@@ -92,5 +140,15 @@ export function createAuthApi(client: ApiClient): AuthApi {
     myCommunities: () => client.get<MyCommunitiesResponse>(AUTH_ENDPOINTS.communities),
     switchCommunity: (communityId) =>
       client.post<SwitchCommunityResponse>(AUTH_ENDPOINTS.switchCommunity, { communityId }),
+    sendSignupOtp: (payload) =>
+      client.post<AuthMessageResponse>(AUTH_ENDPOINTS.sendSignupOtp, payload),
+    verifySignupOtp: (payload) =>
+      client.post<AuthMessageResponse>(AUTH_ENDPOINTS.verifySignupOtp, payload),
+    register: (payload) =>
+      client.post<AuthResponse>(AUTH_ENDPOINTS.register, payload),
+    forgotPassword: (email) =>
+      client.post<AuthMessageResponse>(AUTH_ENDPOINTS.forgotPassword, { email }),
+    resetPassword: (payload) =>
+      client.post<AuthMessageResponse>(AUTH_ENDPOINTS.resetPassword, payload),
   };
 }

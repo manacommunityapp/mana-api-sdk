@@ -483,7 +483,7 @@ export function createEducationApi(api: ApiClient): EducationErpApi {
     listTransportVehicles: (id) => getList(api, inst(id, "/transport/vehicles")),
     getTransportRouteOverview: (id) => getList(api, inst(id, "/transport/route-overview")),
     listBoardingLogs: (id) => getList(api, inst(id, "/campus/transport/boarding-logs")),
-    listSchoolBuses: () => getList(api, "/school-bus"),
+    listSchoolBuses: () => getList(api, "/school-bus/buses"),
     listSchoolBusRoutes: () => getList(api, "/school-bus/routes"),
     issueCampusVisitor: (id, payload) => api.post<EduRecord>(inst(id, "/campus/visitors"), payload),
     listCanteenItems: (id) => getList(api, inst(id, "/campus/canteen/items")),
