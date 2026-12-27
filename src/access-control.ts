@@ -27,6 +27,28 @@ export interface RolePerson {
   roles: string[];
 }
 
+/** One change to a role, or to what a person holds. */
+export interface RoleChangeDto {
+  id: number;
+  kind: "ROLE_CREATED" | "ROLE_DELETED" | "PERMISSIONS_CHANGED" | "PERMISSIONS_RESET" | "PERSON_ROLES_CHANGED" | "PERSON_PERMISSIONS_CHANGED";
+  role: string | null;
+  personId: number | null;
+  personName: string | null;
+  added: string[];
+  removed: string[];
+  /** Null when nobody was signed in, or the account is gone. */
+  changedBy: string | null;
+  changedAt: string;
+}
+
+export interface RoleChangePageDto {
+  content: RoleChangeDto[];
+  page: number;
+  size: number;
+  totalElements: number;
+  totalPages: number;
+}
+
 interface UserDto {
   id: number;
   fullName?: string | null;
@@ -49,6 +71,8 @@ export interface AccessControlApi {
   getRoleHolders(name: string): Promise<RolePerson[]>;
   searchPeople(query: string): Promise<RolePerson[]>;
   setPersonRoles(id: number, roles: string[]): Promise<void>;
+  /** Newest first. A role also finds the people it was given to or taken from. */
+  getHistory(role: string | null, page: number): Promise<RoleChangePageDto>;
 }
 
 function toPerson(user: UserDto): RolePerson {
@@ -76,6 +100,11 @@ export function createAccessControlApi(client: ApiClient): AccessControlApi {
       return (await client.get<{ content?: UserDto[] }>(`/users?${params.toString()}`)).content?.map(toPerson) ?? [];
     },
     setPersonRoles: async (id, roles) => { await client.put<unknown>(`/users/${id}/role`, { roles }); },
+    getHistory: (name, page) => {
+      const params = new URLSearchParams({ page: String(page), size: "25" });
+      if (name) params.set("role", name);
+      return client.get<RoleChangePageDto>(`/roles/history?${params.toString()}`);
+    },
   };
 }
 
