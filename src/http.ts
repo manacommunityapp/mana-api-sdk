@@ -138,8 +138,27 @@ function isEnvelope(value: unknown): value is { success?: boolean; data?: unknow
   return Object.keys(record).every((key) => ENVELOPE_KEYS.has(key));
 }
 
-function extractErrorMessage(payload: unknown, fallback: string): string {
-  if (typeof payload === "string" && payload.trim()) return payload;
+function looksLikeHtml(text: string): boolean {
+  const sample = text.trimStart().slice(0, 200).toLowerCase();
+  return (
+    sample.startsWith("<!doctype html") ||
+    sample.startsWith("<html") ||
+    sample.includes("<head>") ||
+    sample.includes("<body>") ||
+    sample.includes("<title>")
+  );
+}
+
+function extractErrorMessage(payload: unknown, fallback: string, status?: number): string {
+  if (typeof payload === "string" && payload.trim()) {
+    if (looksLikeHtml(payload)) {
+      if (status === 502 || status === 503 || status === 504) {
+        return "The server is temporarily unavailable. Please try again in a moment.";
+      }
+      return fallback;
+    }
+    return payload;
+  }
   if (payload && typeof payload === "object") {
     const record = payload as Record<string, unknown>;
     for (const key of ["message", "error_description", "error", "detail"]) {
@@ -271,7 +290,11 @@ export function createApiClient(options: ApiClientOptions = {}): ApiClient {
           (payloadRecord && typeof payloadRecord.errorCode === "string" && payloadRecord.errorCode) ||
           (payloadRecord && typeof payloadRecord.code === "string" && payloadRecord.code) ||
           `HTTP_${response.status}`,
-        message: extractErrorMessage(parsed, response.statusText || `Request failed with status ${response.status}`),
+        message: extractErrorMessage(
+          parsed,
+          response.statusText || `Request failed with status ${response.status}`,
+          response.status,
+        ),
         method: upperMethod,
         path,
         details: parsed,
