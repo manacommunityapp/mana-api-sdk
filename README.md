@@ -25,6 +25,8 @@ const orders = await client.get("/commerce/orders", { params: { page: 0 } });
 - Unwraps `{ success, data }` envelopes; `204` returns `undefined`.
 - `ManaApiError` exposes `status`, `code`, `details`, `correlationId`,
   `isNetworkError`, `isUnauthorized`, `isForbidden`, `isRetryable`.
+- Renews an expired session in the background and sends the request again.
+  `onUnauthorized` runs only when the session has really ended.
 - `createAuthApi` covers login/logout/refresh/public-key/me/communities/switch.
 
 Paths are relative to `baseUrl` (default `/api`), so call `"/orders"` rather

@@ -1,4 +1,5 @@
 import type { PortalId } from "@manacommunityapp/types";
+import { createSessionRenewal, type RenewalResult } from "./session-renewal";
 
 export type QueryValue =
   | string
@@ -26,7 +27,7 @@ export interface ApiClientOptions {
   fetchImpl?: typeof fetch;
   timeoutMs?: number;
   getCsrfToken?: () => string | null;
-  /** Called when a non-auth endpoint returns 401. */
+  /** Called when a non-auth endpoint returns 401 and the session could not be renewed. */
   onUnauthorized?: () => void;
   defaultHeaders?: Record<string, string>;
   /** Optional ID generator for correlation headers (injectable for tests). */
@@ -96,12 +97,25 @@ export interface ApiClient {
 
 const MUTATING_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 const CSRF_COOKIE = "XSRF-TOKEN";
+const REFRESH_PATH = "/auth/refresh";
+const LOGOUT_PATH = "/auth/logout";
+/** Auth endpoints that need a session. A 401 from any other one is about what the person typed. */
+const SESSION_AUTH_PATHS = new Set(["/auth/communities", "/auth/switch-community"]);
+/**
+ * Longer than other requests: giving up on a renewal the server has already carried out
+ * loses the new cookies, and the old ones no longer work.
+ */
+const RENEWAL_TIMEOUT_MS = 60_000;
 const ENVELOPE_KEYS = new Set(["success", "data", "message", "error", "errorCode", "timestamp", "correlationId"]);
 
 function readCsrfCookie(): string | null {
   if (typeof document === "undefined" || !document.cookie) return null;
   const match = document.cookie.match(new RegExp(`(?:^|;\\s*)${CSRF_COOKIE}=([^;]*)`));
   return match ? decodeURIComponent(match[1]) : null;
+}
+
+function usesSession(path: string): boolean {
+  return !path.startsWith("/auth/") || SESSION_AUTH_PATHS.has(path);
 }
 
 function defaultRequestId(): string {
@@ -181,10 +195,84 @@ export function createApiClient(options: ApiClientOptions = {}): ApiClient {
   const getCsrfToken = options.getCsrfToken ?? readCsrfCookie;
   const generateRequestId = options.generateRequestId ?? defaultRequestId;
 
+  async function sendRenewal(): Promise<RenewalResult> {
+    // The server sets this cookie at sign-in and refuses to renew without it.
+    const csrf = getCsrfToken();
+    if (!csrf) return "ended";
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), RENEWAL_TIMEOUT_MS);
+    try {
+      const response = await fetchImpl(buildUrl(baseUrl, REFRESH_PATH), {
+        method: "POST",
+        headers: {
+          Accept: "application/json",
+          "Content-Type": "application/json",
+          "X-Platform": "web",
+          ...(options.defaultHeaders ?? {}),
+          ...(portal ? { "X-Mana-Portal": portal } : {}),
+          "X-Request-Id": generateRequestId(),
+          "X-XSRF-TOKEN": csrf,
+        },
+        body: "{}",
+        credentials: "include",
+        // Lets the new cookies arrive even if the person leaves the page meanwhile.
+        keepalive: true,
+        signal: controller.signal,
+      });
+      if (response.ok) return "renewed";
+      return response.status === 401 || response.status === 403 ? "ended" : "unavailable";
+    } catch {
+      return "unavailable";
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  const renewal = createSessionRenewal(sendRenewal);
+
   async function request<T>(
     method: string,
     path: string,
     requestOptions: RequestOptions & { body?: unknown; formData?: FormData } = {},
+  ): Promise<T> {
+    // Otherwise a renewal that finishes after the sign-out would sign the person back in.
+    if (path === LOGOUT_PATH) await renewal.settled();
+
+    const startedAt = Date.now();
+    try {
+      return await send<T>(method, path, requestOptions);
+    } catch (error) {
+      if (!(error instanceof ManaApiError) || !error.isUnauthorized || !usesSession(path)) throw error;
+
+      const result = await renewal.renew(startedAt);
+      if (result === "unavailable") {
+        throw new ManaApiError({
+          status: 0,
+          code: "SESSION_RENEWAL_UNAVAILABLE",
+          message: "Unable to connect to the server. Check your connection and try again.",
+          method: error.method,
+          path,
+        });
+      }
+      let failure: unknown = error;
+      if (result === "renewed") {
+        try {
+          return await send<T>(method, path, requestOptions);
+        } catch (retryError) {
+          failure = retryError;
+        }
+      }
+      if (failure instanceof ManaApiError && failure.isUnauthorized && !path.startsWith("/auth/")) {
+        options.onUnauthorized?.();
+      }
+      throw failure;
+    }
+  }
+
+  async function send<T>(
+    method: string,
+    path: string,
+    requestOptions: RequestOptions & { body?: unknown; formData?: FormData },
   ): Promise<T> {
     const upperMethod = method.toUpperCase();
     const url = buildUrl(baseUrl, path, requestOptions.params);
@@ -280,9 +368,6 @@ export function createApiClient(options: ApiClientOptions = {}): ApiClient {
       null;
 
     if (!response.ok) {
-      if (response.status === 401 && !path.startsWith("/auth/")) {
-        options.onUnauthorized?.();
-      }
       const payloadRecord = parsed && typeof parsed === "object" ? (parsed as Record<string, unknown>) : null;
       throw new ManaApiError({
         status: response.status,
