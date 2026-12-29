@@ -73,4 +73,30 @@ describe("@manacommunityapp/api-sdk workforce/HRM API", () => {
       undefined,
     );
   });
+
+  describe("getOrgSnapshot", () => {
+    const answer = (organizations: unknown[], failing = "") => ({
+      get: vi.fn((path: string) => {
+        if (path === "/v1/hr/organizations") return Promise.resolve(organizations);
+        if (failing && path.includes(failing)) return Promise.reject(new Error("refused"));
+        return Promise.resolve(path.endsWith("/employees") ? { content: [] } : path.includes("/dashboard/") ? { totalEmployees: 3 } : []);
+      }),
+    }) as unknown as ApiClient;
+
+    it("uses the organisation the person works for, not the first of the community", async () => {
+      const snapshot = await createWorkforceApi(answer([{ id: 1 }, { id: 2, myRole: "HR_ADMIN" }])).getOrgSnapshot();
+      expect(snapshot.org?.id).toBe(2);
+      expect(snapshot.dashboard?.totalEmployees).toBe(3);
+    });
+
+    it("asks for no staff records when the person belongs to no organisation", async () => {
+      const client = answer([{ id: 1 }, { id: 2, myRole: null }]);
+      expect((await createWorkforceApi(client).getOrgSnapshot(undefined, 1)).org).toBeNull();
+      expect(client.get).toHaveBeenCalledTimes(1);
+    });
+
+    it.each(["/dashboard/", "/employees", "/assignments"])("rejects when %s is refused", async (path) => {
+      await expect(createWorkforceApi(answer([{ id: 2, myRole: "EMPLOYEE" }], path)).getOrgSnapshot()).rejects.toThrow("refused");
+    });
+  });
 });

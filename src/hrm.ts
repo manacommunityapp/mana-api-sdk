@@ -317,14 +317,17 @@ export function createWorkforceApi(client: ApiClient) {
 
     getOrgSnapshot: async (moduleFilter?: string, preferredOrgId?: number, options?: RequestOptions) => {
       const organizations = await client.get<HrOrganizationSummary[]>(`${HR_BASE}/organizations`, options);
-      const org = (preferredOrgId ? organizations.find((o) => o.id === preferredOrgId) : undefined) ?? organizations[0] ?? null;
+      // The list holds every organisation of the community; staff records are open only to its own people.
+      const own = organizations.filter((o) => o.myRole);
+      const org = own.find((o) => o.id === preferredOrgId) ?? own[0] ?? null;
       if (!org) {
         return { org: null, dashboard: null, employees: [] as HrEmployeeSummary[], assignments: [] as MwOperationalAssignment[] };
       }
+      // A refused or failed request rejects, so a page never shows it as zero staff.
       const [dashboard, empPage, assignments] = await Promise.all([
-        client.get<HrDashboardData>(`${HR_BASE}/dashboard/organizations/${org.id}`, options).catch(() => null),
-        client.get<HrPageResponse<HrEmployeeSummary>>(`${HR_BASE}/organizations/${org.id}/employees`, { ...options, params: { page: 0, size: 25 } }).catch(() => ({ content: [] as HrEmployeeSummary[], totalElements: 0, totalPages: 0 })),
-        client.get<MwOperationalAssignment[]>(`${MW_BASE}/operational/orgs/${org.id}/assignments`, { ...options, params: { module: moduleFilter } }).catch(() => [] as MwOperationalAssignment[]),
+        client.get<HrDashboardData>(`${HR_BASE}/dashboard/organizations/${org.id}`, options),
+        client.get<HrPageResponse<HrEmployeeSummary>>(`${HR_BASE}/organizations/${org.id}/employees`, { ...options, params: { page: 0, size: 25 } }),
+        client.get<MwOperationalAssignment[]>(`${MW_BASE}/operational/orgs/${org.id}/assignments`, { ...options, params: { module: moduleFilter } }),
       ]);
       return { org, dashboard, employees: empPage.content, assignments };
     },
