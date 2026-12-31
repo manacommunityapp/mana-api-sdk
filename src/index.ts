@@ -72,6 +72,21 @@ export type {
   WalletTopUp,
 } from "./ecosystem";
 export { createAutomationApi, evaluateTrustCheck } from "./automation";
+export { createNodApi, evaluateNodTrustCheck, NOD_PORTAL_PROFILES } from "./nod";
+export type {
+  NodApi,
+  NodApprovalRecord,
+  NodBridgeStatus,
+  NodClientOptions,
+  NodPortalProfile,
+  NodResolveApprovalRequest,
+  NodResolveApprovalResult,
+  NodSurface,
+  NodTaskRequest,
+  NodTaskResult,
+  NodTrustCheckDecision,
+  NodTrustCheckRequest,
+} from "./nod";
 export type {
   AutomationApi,
   AutomationClientOptions,
