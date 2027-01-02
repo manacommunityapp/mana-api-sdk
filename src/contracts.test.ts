@@ -136,4 +136,119 @@ describe("backend contracts", () => {
     expect(wb.sent().url).toBe("/api/v1/wellness-basket/plans");
     expect(plans[0]).toMatchObject({ planType: "BASIC", displayName: "Basic Wellness Box", pricePerMonth: 1999 });
   });
+
+  it("maps innings-based live match state into team scores, overs and version", async () => {
+    const live = backend({
+      matchId: 12,
+      status: "LIVE",
+      currentInnings: 2,
+      teamAId: 101,
+      teamBId: 102,
+      teamAName: "Royals",
+      teamBName: "Titans",
+      matchVersion: 9,
+      innings1: { battingTeamId: 102, totalRuns: 140, totalWickets: 6, totalOvers: "20.0" },
+      innings2: { battingTeamId: 101, totalRuns: 88, totalWickets: 3, totalOvers: "11.4" },
+    });
+    const state = await createHubApi(live.client).getLiveMatchState(12);
+    expect(live.sent().url).toBe("/api/tournament/match/12/live");
+    expect(state).toMatchObject({
+      matchId: 12,
+      teamAScore: "88/3 (11.4 ov)",
+      teamBScore: "140/6 (20.0 ov)",
+      overs: "11.4",
+      version: 9,
+    });
+  });
+
+  it("supports legacy chat actions and unified /comm conversation endpoints", async () => {
+    const direct = backend({ id: 5, title: "Anita", isGroup: false });
+    const hub = createHubApi(direct.client);
+    expect(await hub.startDirectChat(42)).toMatchObject({ id: 5 });
+    expect(direct.sent()).toMatchObject({ url: "/api/chat/conversations/direct", method: "POST", body: { userId: 42 } });
+
+    const contacts = backend([{ id: 7, name: "Ravi", role: "RESIDENT", isOnline: true }]);
+    expect(await createHubApi(contacts.client).getChatContacts()).toMatchObject([{ id: 7, name: "Ravi" }]);
+    expect(contacts.sent().url).toBe("/api/chat/contacts");
+
+    const commList = backend({
+      success: true,
+      data: [{ id: "0195-abc", type: "DIRECT", isGroup: false, lastMessageSeq: 3, unreadCount: 1, memberCount: 2 }],
+    });
+    const list = await createHubApi(commList.client).listCommConversations("UNREAD");
+    expect(commList.sent().url).toBe("/api/comm/conversations?filter=UNREAD");
+    expect(list[0]).toMatchObject({ id: "0195-abc", unreadCount: 1 });
+
+    const commMsg = backend({
+      success: true,
+      data: { id: "m-1", conversationId: "0195-abc", seqNo: 4, senderId: 1, senderName: "Me", messageType: "TEXT", content: "Hi", createdAt: "2027-01-01T00:00:00Z" },
+    });
+    const sentMsg = await createHubApi(commMsg.client).sendCommMessage("0195-abc", { messageType: "TEXT", content: "Hi" });
+    expect(commMsg.sent().url).toBe("/api/comm/conversations/0195-abc/messages");
+    expect(sentMsg).toMatchObject({ id: "m-1", seqNo: 4 });
+  });
+
+  it("reads calendar events, manages personal events and reminders", async () => {
+    const list = backend([
+      {
+        id: "PERSONAL:10",
+        title: "Dentist Visit",
+        startTime: "2027-01-15T10:00:00Z",
+        endTime: "2027-01-15T11:00:00Z",
+        allDay: false,
+        timezone: "Asia/Kolkata",
+        calendarType: "MY_CALENDAR",
+        eventSource: "PERSONAL",
+        sourceId: "10",
+        color: "#4F46E5",
+        isCancelled: false,
+        hasReminder: false,
+        deepLinkType: "PERSONAL_EVENT",
+        deepLinkId: "10",
+      },
+    ]);
+    const events = await createHubApi(list.client).getCalendarEvents(
+      "2027-01-01",
+      "2027-01-31",
+      ["MY_CALENDAR", "SPORTS_CALENDAR"],
+      "Asia/Kolkata",
+    );
+    expect(list.sent().url).toBe(
+      "/api/calendar/events?from=2027-01-01&to=2027-01-31&calendars=MY_CALENDAR%2CSPORTS_CALENDAR&tz=Asia%2FKolkata",
+    );
+    expect(events[0]).toMatchObject({ id: "PERSONAL:10", calendarType: "MY_CALENDAR" });
+
+    const created = backend({ id: "PERSONAL:11", title: "Team Call" });
+    await createHubApi(created.client).createPersonalCalendarEvent({
+      title: "Team Call",
+      startTime: "2027-01-16T09:00:00.000Z",
+      endTime: "2027-01-16T10:00:00.000Z",
+      calendarType: "MY_CALENDAR",
+    });
+    expect(created.sent()).toMatchObject({
+      method: "POST",
+      url: "/api/calendar/personal",
+      body: { title: "Team Call", calendarType: "MY_CALENDAR" },
+    });
+
+    const reminder = backend("");
+    await createHubApi(reminder.client).setCalendarReminder({
+      eventSource: "PERSONAL",
+      sourceId: "11",
+      minutesBefore: 30,
+      eventStartTime: "2027-01-16T09:00:00.000Z",
+    });
+    expect(reminder.sent()).toMatchObject({
+      method: "POST",
+      url: "/api/calendar/reminders",
+      body: { eventSource: "PERSONAL", sourceId: "11", minutesBefore: 30 },
+    });
+
+    const delRem = backend("");
+    await createHubApi(delRem.client).removeCalendarReminder("PERSONAL", "11");
+    expect(delRem.sent()).toMatchObject({
+      method: "DELETE",
+      url: "/api/calendar/reminders?eventSource=PERSONAL&sourceId=11",
+    });
+  });
 });

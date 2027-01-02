@@ -1,21 +1,37 @@
 import type {
   BallEventPayload,
+  CalendarDomain,
+  CalendarEventDto,
+  CalendarMonthSummary,
+  CalendarReminderRequest,
+  CalendarType,
+  ChatContactSummary,
   ChatConversationSummary,
   ChatMessageSummary,
+  CommContextThreadRequest,
+  CommConversationSummary,
+  CommMemberSummary,
+  CommMessagePageSummary,
+  CommMessageSummary,
+  CommSendMessageRequest,
   CommunityNoticeSummary,
   CreateCommunityNoticeRequest,
+  CreateManaCalendarEventRequest,
   CreateSocialPostRequest,
   EducationBranchSummary,
   EducationCourseSummary,
   EducationInstitutionSummary,
   EducationStudentSummary,
+  FamilyCalendarMemberSummary,
   FreshOrderSummary,
   FreshProductSummary,
   GovernanceMeetingSummary,
   InterCommunityDirectoryItem,
   KycStatusRecord,
   LiveMatchState,
+  ManaCalendarEventItem,
   PageResponse,
+  PersonalEventRequest,
   SocialGroupSummary,
   SocialPostSummary,
   UnifiedSearchResponse,
@@ -61,6 +77,53 @@ interface FreshProductRecord {
   imageUrl?: string | null;
 }
 
+interface LiveInningsRecord {
+  battingTeamId?: number | null;
+  totalRuns?: number | null;
+  totalWickets?: number | null;
+  totalOvers?: string | null;
+}
+
+interface RawLiveMatchState extends LiveMatchState {
+  innings1?: LiveInningsRecord | null;
+  innings2?: LiveInningsRecord | null;
+  teamAId?: number | null;
+  teamBId?: number | null;
+  matchVersion?: number | null;
+}
+
+function formatInningsScore(innings?: LiveInningsRecord | null): string | null {
+  if (!innings || (innings.totalRuns == null && innings.totalWickets == null)) return null;
+  const overs = innings.totalOvers ? ` (${innings.totalOvers} ov)` : "";
+  return `${innings.totalRuns ?? 0}/${innings.totalWickets ?? 0}${overs}`;
+}
+
+function toLiveMatchState(raw: RawLiveMatchState): LiveMatchState {
+  const inn1 = raw.innings1;
+  const inn2 = raw.innings2;
+  const current = raw.currentInnings === 2 && inn2 ? inn2 : inn1;
+
+  let teamAScore = raw.teamAScore ?? null;
+  let teamBScore = raw.teamBScore ?? null;
+  if (teamAScore == null && teamBScore == null && (inn1 || inn2)) {
+    if (raw.teamAId != null && inn1?.battingTeamId === raw.teamBId) {
+      teamAScore = formatInningsScore(inn2);
+      teamBScore = formatInningsScore(inn1);
+    } else {
+      teamAScore = formatInningsScore(inn1);
+      teamBScore = formatInningsScore(inn2);
+    }
+  }
+
+  return {
+    ...raw,
+    teamAScore,
+    teamBScore,
+    overs: raw.overs ?? current?.totalOvers ?? null,
+    version: raw.version ?? raw.matchVersion ?? null,
+  };
+}
+
 function toMeetingSummary(meeting: GovernanceMeetingRecord): GovernanceMeetingSummary {
   return {
     id: Number(meeting.id),
@@ -104,6 +167,31 @@ export interface HubApi {
   getConversations(): Promise<ChatConversationSummary[]>;
   getConversationMessages(conversationId: number): Promise<ChatMessageSummary[]>;
   sendMessage(conversationId: number, content: string): Promise<ChatMessageSummary>;
+  startDirectChat(userId: number): Promise<ChatConversationSummary>;
+  createGroupChat(groupName: string, memberUserIds: number[]): Promise<ChatConversationSummary>;
+  markChatRead(conversationId: number): Promise<void>;
+  getChatContacts(): Promise<ChatContactSummary[]>;
+
+  // Unified Communication Engine (/api/comm)
+  listCommConversations(filter?: string): Promise<CommConversationSummary[]>;
+  getCommConversation(conversationId: string): Promise<CommConversationSummary>;
+  createCommConversation(payload: { type: string; scope?: string; title: string; description?: string; memberUserIds?: number[]; discoverable?: boolean }): Promise<CommConversationSummary>;
+  startDirectComm(targetUserId: number): Promise<CommConversationSummary>;
+  getSavedNotesComm(): Promise<CommConversationSummary>;
+  getCommMessages(conversationId: string, opts?: { beforeSeq?: number; afterSeq?: number; limit?: number }): Promise<CommMessagePageSummary>;
+  sendCommMessage(conversationId: string, payload: CommSendMessageRequest): Promise<CommMessageSummary>;
+  markCommRead(conversationId: string, lastReadSeq: number, messageIds?: string[]): Promise<void>;
+  getCommContacts(q?: string): Promise<CommMemberSummary[]>;
+  openCommContext(payload: CommContextThreadRequest): Promise<CommConversationSummary>;
+  editCommMessage(conversationId: string, messageId: string, content: string): Promise<CommMessageSummary>;
+  deleteCommMessage(conversationId: string, messageId: string, scope?: string): Promise<void>;
+  toggleCommReaction(conversationId: string, messageId: string, emoji: string): Promise<CommMessageSummary>;
+  toggleCommPin(conversationId: string, messageId: string): Promise<CommMessageSummary>;
+  toggleCommStar(messageId: string): Promise<{ starred: boolean }>;
+  searchCommMessages(q: string): Promise<CommMessageSummary[]>;
+  discoverCommGroups(communityId?: number): Promise<CommConversationSummary[]>;
+  joinCommGroup(conversationId: string): Promise<unknown>;
+  acknowledgeCommAnnouncement(conversationId: string): Promise<unknown>;
 
   // Announcements / Notices
   getActiveNotices(category?: string): Promise<CommunityNoticeSummary[]>;
@@ -148,6 +236,18 @@ export interface HubApi {
   createEducationStudent(institutionId: number, payload: { givenName: string; familyName: string; admissionNumber?: string }): Promise<EducationStudentSummary>;
   getEducationBranches(institutionId: number): Promise<EducationBranchSummary[]>;
   getEducationCourses(institutionId: number): Promise<EducationCourseSummary[]>;
+
+  // Calendar Aggregator & Unified 11-Domain Timeline (/api/calendar)
+  getCalendarEvents(from: string, to: string, calendars?: CalendarType[], tz?: string): Promise<CalendarEventDto[]>;
+  createPersonalCalendarEvent(payload: PersonalEventRequest): Promise<CalendarEventDto>;
+  updatePersonalCalendarEvent(id: string | number, payload: PersonalEventRequest): Promise<CalendarEventDto>;
+  deletePersonalCalendarEvent(id: string | number): Promise<void>;
+  setCalendarReminder(payload: CalendarReminderRequest): Promise<void>;
+  removeCalendarReminder(eventSource: string, sourceId: string): Promise<void>;
+  getFamilyCalendarMembers(): Promise<FamilyCalendarMemberSummary[]>;
+  getCalendarTimeline(params?: { from?: string; to?: string; domain?: CalendarDomain; onlyMine?: boolean; q?: string }): Promise<ManaCalendarEventItem[]>;
+  createCalendarTimelineEvent(payload: CreateManaCalendarEventRequest): Promise<ManaCalendarEventItem>;
+  getCalendarMonthSummary(month?: string): Promise<CalendarMonthSummary>;
 }
 
 export function createHubApi(client: ApiClient): HubApi {
@@ -163,6 +263,42 @@ export function createHubApi(client: ApiClient): HubApi {
     getConversations: () => client.get<ChatConversationSummary[]>("/chat/conversations"),
     getConversationMessages: (id) => client.get<ChatMessageSummary[]>(`/chat/conversations/${id}/messages`),
     sendMessage: (id, content) => client.post<ChatMessageSummary>(`/chat/conversations/${id}/messages`, { content }),
+    startDirectChat: (userId) => client.post<ChatConversationSummary>("/chat/conversations/direct", { userId }),
+    createGroupChat: (groupName, memberUserIds) =>
+      client.post<ChatConversationSummary>("/chat/conversations/group", { groupName, memberUserIds }),
+    markChatRead: (id) => client.post<void>(`/chat/conversations/${id}/read`, {}),
+    getChatContacts: () => client.get<ChatContactSummary[]>("/chat/contacts"),
+
+    listCommConversations: (filter = "ALL") =>
+      client.get<CommConversationSummary[]>("/comm/conversations", { params: { filter } }),
+    getCommConversation: (id) => client.get<CommConversationSummary>(`/comm/conversations/${id}`),
+    createCommConversation: (payload) => client.post<CommConversationSummary>("/comm/conversations", payload),
+    startDirectComm: (targetUserId) =>
+      client.post<CommConversationSummary>("/comm/conversations/direct", { targetUserId }),
+    getSavedNotesComm: () => client.post<CommConversationSummary>("/comm/conversations/saved-notes", {}),
+    getCommMessages: (id, opts) =>
+      client.get<CommMessagePageSummary>(`/comm/conversations/${id}/messages`, { params: opts }),
+    sendCommMessage: (id, payload) =>
+      client.post<CommMessageSummary>(`/comm/conversations/${id}/messages`, payload),
+    markCommRead: (id, lastReadSeq, messageIds) =>
+      client.post<void>(`/comm/conversations/${id}/read`, { lastReadSeq, messageIds }),
+    getCommContacts: (q) =>
+      client.get<CommMemberSummary[]>("/comm/contacts", { params: q ? { q } : undefined }),
+    openCommContext: (payload) => client.post<CommConversationSummary>("/comm/context/open", payload),
+    editCommMessage: (convId, msgId, content) =>
+      client.patch<CommMessageSummary>(`/comm/conversations/${convId}/messages/${msgId}`, { content }),
+    deleteCommMessage: (convId, msgId, scope = "EVERYONE") =>
+      client.delete<void>(`/comm/conversations/${convId}/messages/${msgId}`, { params: { scope } }),
+    toggleCommReaction: (convId, msgId, emoji) =>
+      client.post<CommMessageSummary>(`/comm/conversations/${convId}/messages/${msgId}/reactions`, { emoji }),
+    toggleCommPin: (convId, msgId) =>
+      client.post<CommMessageSummary>(`/comm/conversations/${convId}/messages/${msgId}/pin`, {}),
+    toggleCommStar: (msgId) => client.post<{ starred: boolean }>(`/comm/messages/${msgId}/star`, {}),
+    searchCommMessages: (q) => client.get<CommMessageSummary[]>("/comm/messages/search", { params: { q } }),
+    discoverCommGroups: (communityId) =>
+      client.get<CommConversationSummary[]>("/comm/discover", { params: communityId ? { communityId } : undefined }),
+    joinCommGroup: (id) => client.post(`/comm/conversations/${id}/join`, {}),
+    acknowledgeCommAnnouncement: (id) => client.post(`/comm/conversations/${id}/acknowledge`, {}),
 
     getActiveNotices: (category) =>
       client.get<CommunityNoticeSummary[]>("/v1/notices", { params: { category } }),
@@ -207,7 +343,8 @@ export function createHubApi(client: ApiClient): HubApi {
     getGovernanceMeetings: async () =>
       (await client.get<GovernanceMeetingRecord[]>("/governance/meetings")).map(toMeetingSummary),
 
-    getLiveMatchState: (matchId) => client.get<LiveMatchState>(`/tournament/match/${matchId}/live`),
+    getLiveMatchState: async (matchId) =>
+      toLiveMatchState(await client.get<RawLiveMatchState>(`/tournament/match/${matchId}/live`)),
     recordBallEvent: (payload) => client.post(`/tournament/match/${payload.matchId}/ball`, payload),
     undoLastBall: (matchId, inningsNumber = 1) =>
       client.post(`/tournament/match/${matchId}/undo`, null, { params: { inningsNumber } }),
@@ -223,5 +360,37 @@ export function createHubApi(client: ApiClient): HubApi {
       client.get<EducationBranchSummary[]>(`/education/institutions/${institutionId}/branches`),
     getEducationCourses: (institutionId) =>
       client.get<EducationCourseSummary[]>(`/education/institutions/${institutionId}/courses`),
+
+    getCalendarEvents: (from, to, calendars, tz) =>
+      client.get<CalendarEventDto[]>("/calendar/events", {
+        params: {
+          from,
+          to,
+          calendars: calendars?.length ? calendars.join(",") : undefined,
+          tz,
+        },
+      }),
+    createPersonalCalendarEvent: (payload) => client.post<CalendarEventDto>("/calendar/personal", payload),
+    updatePersonalCalendarEvent: (id, payload) => client.put<CalendarEventDto>(`/calendar/personal/${id}`, payload),
+    deletePersonalCalendarEvent: (id) => client.delete<void>(`/calendar/personal/${id}`),
+    setCalendarReminder: (payload) => client.post<void>("/calendar/reminders", payload),
+    removeCalendarReminder: (eventSource, sourceId) =>
+      client.delete<void>("/calendar/reminders", { params: { eventSource, sourceId } }),
+    getFamilyCalendarMembers: () => client.get<FamilyCalendarMemberSummary[]>("/calendar/family"),
+    getCalendarTimeline: (params) =>
+      client.get<ManaCalendarEventItem[]>("/calendar/timeline", {
+        params: params
+          ? {
+              from: params.from,
+              to: params.to,
+              domain: params.domain,
+              onlyMine: params.onlyMine ? "true" : undefined,
+              q: params.q,
+            }
+          : undefined,
+      }),
+    createCalendarTimelineEvent: (payload) => client.post<ManaCalendarEventItem>("/calendar/events", payload),
+    getCalendarMonthSummary: (month) =>
+      client.get<CalendarMonthSummary>("/calendar/month-summary", { params: month ? { month } : undefined }),
   };
 }

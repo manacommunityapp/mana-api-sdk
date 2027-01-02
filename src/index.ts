@@ -1,4 +1,4 @@
-﻿export { createApiClient, ManaApiError } from "./http";
+export { createApiClient, ManaApiError } from "./http";
 export type { ApiClient, ApiClientOptions, RequestOptions, QueryValue, ManaApiErrorInit } from "./http";
 export { createAuthApi, AUTH_ENDPOINTS } from "./auth";
 export type {
@@ -247,8 +247,17 @@ export type {
   SocialPostSummary,
   CreateSocialPostRequest,
   SocialGroupSummary,
+  ChatContactSummary,
   ChatConversationSummary,
   ChatMessageSummary,
+  CommAttachmentSummary,
+  CommContextThreadRequest,
+  CommConversationSummary,
+  CommMemberSummary,
+  CommMessagePageSummary,
+  CommMessageSummary,
+  CommReactionSummary,
+  CommSendMessageRequest,
   CommunityNoticeSummary,
   CreateCommunityNoticeRequest,
   KycStatusRecord,
@@ -265,6 +274,15 @@ export type {
   EducationStudentSummary,
   EducationBranchSummary,
   EducationCourseSummary,
+  CalendarType,
+  CalendarEventDto,
+  PersonalEventRequest,
+  CalendarReminderRequest,
+  FamilyCalendarMemberSummary,
+  CalendarDomain,
+  ManaCalendarEventItem,
+  CreateManaCalendarEventRequest,
+  CalendarMonthSummary,
   ProcurementSupplierVerificationStatus,
   ProcurementRfqStatus,
   ProcurementQuoteStatus,

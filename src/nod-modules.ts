@@ -127,6 +127,7 @@ export const NOD_MODULE_CATALOG: Record<PortalId, readonly NodModuleSpec[]> = {
     m("bookings", "My Bookings", "/bookings", "amenity-deposit-arbitrator", "Review booking rules & deposit status"),
     m("visitors", "Visitors & Gate Passes", "/visitors", "safety-visitor-screening-auditor", "Check pre-approved visitor status"),
     m("events", "Community Events", "/events", "event-rsvp-crowd-forecaster", "Check RSVP & event schedule info"),
+    m("calendar", "Community Calendar", "/calendar", "event-rsvp-crowd-forecaster", "Review personal, family, and community schedule items"),
     m("notices", "Notices & Circulars", "/notices", "community-bylaws-info-guide", "Summarize active notices & bylaws"),
     m("governance", "Governance & Polls", "/governance", "poll-governance-decision-summary", "Summarize society poll results"),
     m("marketplace", "Marketplace", "/marketplace", "marketplace-listing-screener", "Screen marketplace listing before posting"),
