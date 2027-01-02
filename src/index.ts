@@ -1,4 +1,4 @@
-export { createApiClient, ManaApiError } from "./http";
+﻿export { createApiClient, ManaApiError } from "./http";
 export type { ApiClient, ApiClientOptions, RequestOptions, QueryValue, ManaApiErrorInit } from "./http";
 export { createAuthApi, AUTH_ENDPOINTS } from "./auth";
 export type {
@@ -73,6 +73,8 @@ export type {
 } from "./ecosystem";
 export { createAutomationApi, evaluateTrustCheck } from "./automation";
 export { createNodApi, evaluateNodTrustCheck, NOD_PORTAL_PROFILES } from "./nod";
+export { NOD_MODULE_CATALOG, listPortalNodModules, resolveNodModuleContext } from "./nod-modules";
+export type { NodModuleSpec } from "./nod-modules";
 export type {
   NodApi,
   NodApprovalRecord,

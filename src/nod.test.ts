@@ -1,9 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { NOD_PORTAL_PROFILES, createNodApi, evaluateNodTrustCheck } from "./nod";
+import type { PortalId } from "@manacommunityapp/types";
+import {
+  NOD_MODULE_CATALOG,
+  NOD_PORTAL_PROFILES,
+  createNodApi,
+  evaluateNodTrustCheck,
+  listPortalNodModules,
+  resolveNodModuleContext,
+} from "./index";
 
 describe("createNodApi", () => {
-  it("defines Nod profiles for all 10 web portals", () => {
-    expect(Object.keys(NOD_PORTAL_PROFILES).sort()).toEqual([
+  it("defines Nod profiles & module catalogs for all 10 web portals", () => {
+    const expectedPortals: PortalId[] = [
       "community-admin",
       "education",
       "healthcare",
@@ -14,7 +22,32 @@ describe("createNodApi", () => {
       "super-admin",
       "vendor",
       "workforce",
-    ]);
+    ];
+    expect(Object.keys(NOD_PORTAL_PROFILES).sort()).toEqual(expectedPortals);
+    expect(Object.keys(NOD_MODULE_CATALOG).sort()).toEqual(expectedPortals);
+
+    for (const portal of expectedPortals) {
+      const mods = listPortalNodModules(portal);
+      expect(mods.length).toBeGreaterThanOrEqual(8);
+      for (const mod of mods) {
+        expect(mod.workflowSlug.length).toBeGreaterThan(3);
+        const resolved = resolveNodModuleContext(portal, mod.pathPrefix);
+        expect(resolved.moduleKey).toBe(mod.moduleKey);
+      }
+    }
+  });
+
+  it("resolves nested sub-routes to the most specific module & attaches Trust Check hints", () => {
+    const brs = resolveNodModuleContext("community-admin", "/brs");
+    expect(brs.workflowSlug).toBe("upi-wallet-transaction-review");
+    expect(brs.trustCheckDefaults?.financialImpactInr).toBeGreaterThanOrEqual(25000);
+
+    const archLogs = resolveNodModuleContext("super-admin", "/architecture/logs");
+    expect(archLogs.moduleKey).toBe("architecture");
+    expect(archLogs.workflowSlug).toBe("admin-architecture-change-review");
+
+    const diag = resolveNodModuleContext("healthcare", "/diagnostics");
+    expect(diag.trustCheckDefaults?.isClinicalOrEmergency).toBe(true);
   });
 
   it("returns unavailable without faking clearance when bridge is offline", async () => {

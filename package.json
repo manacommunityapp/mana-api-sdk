@@ -1,11 +1,13 @@
 {
   "name": "@manacommunityapp/api-sdk",
-  "version": "0.1.24",
+  "version": "0.1.25",
   "private": false,
   "description": "Typed HTTP client and auth contracts for the shared Mana backend.",
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./nod": "./src/nod.ts",
+    "./nod-modules": "./src/nod-modules.ts"
   },
   "files": [
     "src"
